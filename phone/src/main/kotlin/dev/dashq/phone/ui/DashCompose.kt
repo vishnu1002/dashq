@@ -58,7 +58,14 @@ object DashCompose {
                 trunk = frame.trunkState,
             )
             IqubeFrame.DATA_SKU -> current.copy(
-                mode = "SKU ${frame.sku} rev ${frame.partRevision}",
+                clusterSku = frame.sku,
+                clusterRevision = frame.partRevision,
+            )
+            IqubeFrame.DATA_VERSION -> current.copy(
+                clusterVersion = frame.version,
+            )
+            IqubeFrame.DATA_NAME -> current.copy(
+                clusterName = frame.deviceName,
             )
             else -> current
         }
@@ -92,5 +99,25 @@ object DashCompose {
     @JvmStatic
     fun setRides(rides: List<RideRecord>) {
         state = state.copy(rides = rides)
+    }
+
+    @JvmStatic
+    fun setOverspeedLimit(kmh: Int) {
+        state = state.copy(overspeedLimit = kmh)
+    }
+
+    @JvmStatic
+    fun setServiceIntervalKm(km: Int) {
+        state = state.copy(serviceIntervalKm = km)
+    }
+
+    @JvmStatic
+    fun setServiceRemainingKm(km: Int) {
+        state = state.copy(serviceRemainingKm = km)
+    }
+
+    @JvmStatic
+    fun setLastEvent(event: String) {
+        state = state.copy(lastEvent = event)
     }
 }

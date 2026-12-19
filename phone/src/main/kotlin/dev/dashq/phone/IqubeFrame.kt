@@ -55,6 +55,7 @@ class IqubeFrame private constructor(
 
     // 0x9D / 0x6D
     @JvmField var versionHex = ""
+    @JvmField var version = ""
     @JvmField var sku = ""
     @JvmField var partRevision = 0
 
@@ -153,7 +154,10 @@ class IqubeFrame private constructor(
 
                 DATA_CHALLENGE -> f.challengeHex = hex(b)
 
-                DATA_VERSION -> f.versionHex = hex(b)
+                DATA_VERSION -> {
+                    f.versionHex = hex(b)
+                    f.version = "${b[2].toInt() and 0xFF}.${b[3].toInt() and 0xFF}${b[4].toInt() and 0xFF}"
+                }
 
                 DATA_SKU -> {
                     f.sku = String(b, 2, 12, StandardCharsets.UTF_8).trim()

@@ -17,6 +17,7 @@ class RideHistoryStore(private val file: File) {
     }
 
     fun append(record: RideRecord) {
+        if (load().any { it.startedAt == record.startedAt }) return
         file.parentFile?.mkdirs()
         file.appendText(record.toLine() + "\n")
     }

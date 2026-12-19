@@ -64,6 +64,14 @@ class RideHistoryStoreTest {
     }
 
     @Test
+    fun duplicateRidesAreIgnored() {
+        val store = RideHistoryStore(folder.newFile())
+        store.append(ride(1000))
+        store.append(ride(1000))
+        assertEquals(1, store.load().size)
+    }
+
+    @Test
     fun clearRemovesHistory() {
         val store = RideHistoryStore(folder.newFile())
         store.append(ride(1000))

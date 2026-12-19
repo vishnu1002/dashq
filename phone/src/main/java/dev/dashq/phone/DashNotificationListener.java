@@ -9,6 +9,8 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.text.TextUtils;
 
+import dev.dashq.phone.core.SafeText;
+
 import java.util.Arrays;
 import java.util.Locale;
 
@@ -24,12 +26,15 @@ public class DashNotificationListener extends NotificationListenerService {
 
     private static final byte DATA_ID_CALLER = 0x43;
     private static final String GOOGLE_MAPS = "com.google.android.apps.maps";
+    private static final long CALL_STALE_MS = 3 * 60 * 1000L;
+    private static final long NAV_STALE_MS = 5 * 60 * 1000L;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private String callKey;
     private Runnable callRepeat;
     private byte[] lastCallInfo;
+    private long callUpdatedAt;
 
     private String navKey;
     private Runnable navRepeat;
@@ -38,6 +43,8 @@ public class DashNotificationListener extends NotificationListenerService {
     private int navDistanceLeft;
     private int navPictogram;
     private String navInstruction;
+    private long navUpdatedAt;
+    private String lastNavDump = "";
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
@@ -74,6 +81,7 @@ public class DashNotificationListener extends NotificationListenerService {
         String info = TextUtils.isEmpty(name) ? number : name;
         lastCallInfo = iqubeCallerPacket(info);
         callKey = sbn.getKey();
+        callUpdatedAt = System.currentTimeMillis();
         startCallRepeat();
     }
 
@@ -82,6 +90,10 @@ public class DashNotificationListener extends NotificationListenerService {
         callRepeat = new Runnable() {
             @Override
             public void run() {
+                if (System.currentTimeMillis() - callUpdatedAt > CALL_STALE_MS) {
+                    stopCallRepeat();
+                    return;
+                }
                 if (lastCallInfo != null) BleLink.write(lastCallInfo, "caller info");
                 handler.postDelayed(this, 500);
             }
@@ -112,13 +124,11 @@ public class DashNotificationListener extends NotificationListenerService {
         String textLines = lines == null ? "" : TextUtils.join(" ", lines);
 
         String all = title + " " + text + " " + subtext + " " + bigText + " " + textLines;
-        android.util.Log.i("DashqNotify", "Gmaps nav: title='" + title + "' text='" + text
-                + "' sub='" + subtext + "' big='" + bigText + "' lines='" + textLines + "'");
-        for (String key : extras.keySet()) {
-            Object value = extras.get(key);
-            String dump = String.valueOf(value);
-            if (dump.length() > 120) dump = dump.substring(0, 120) + "...";
-            android.util.Log.i("DashqNotify", "  extra " + key + " = " + dump);
+        String dump = "Gmaps nav: title='" + title + "' text='" + text
+                + "' sub='" + subtext + "' big='" + bigText + "' lines='" + textLines + "'";
+        if (!dump.equals(lastNavDump)) {
+            lastNavDump = dump;
+            android.util.Log.i("DashqNotify", dump);
         }
 
         int distanceNext = 0;
@@ -140,6 +150,7 @@ public class DashNotificationListener extends NotificationListenerService {
         navPictogram = NavText.pictogram(instruction);
         navInstruction = instruction;
         navKey = sbn.getKey();
+        navUpdatedAt = System.currentTimeMillis();
         startNavRepeat();
     }
 
@@ -148,6 +159,10 @@ public class DashNotificationListener extends NotificationListenerService {
         navRepeat = new Runnable() {
             @Override
             public void run() {
+                if (System.currentTimeMillis() - navUpdatedAt > NAV_STALE_MS) {
+                    stopNavRepeat();
+                    return;
+                }
                 int count = navInstruction.length() > 17 ? 2 : 1;
                 BleLink.write(NavigationPacket.control(
                         navDistanceNext, navMinutes, navDistanceLeft, navPictogram, count), "nav control");
@@ -193,14 +208,28 @@ public class DashNotificationListener extends NotificationListenerService {
 
     /** 5B 43 <utf8 caller text> padding FF - the iQube caller packet, no category byte. */
     private static byte[] iqubeCallerPacket(String text) {
-        byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        if (bytes.length > 17) bytes = Arrays.copyOf(bytes, 17);
+        byte[] bytes = SafeText.truncateUtf8(text, 17)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
         byte[] packet = new byte[20];
         packet[0] = 0x5B;
         packet[1] = DATA_ID_CALLER;
         System.arraycopy(bytes, 0, packet, 2, bytes.length);
         packet[19] = (byte) 0xFF;
         return packet;
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        super.onListenerDisconnected();
+        stopCallRepeat();
+        stopNavRepeat();
+    }
+
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        stopCallRepeat();
+        stopNavRepeat();
     }
 
     @Override

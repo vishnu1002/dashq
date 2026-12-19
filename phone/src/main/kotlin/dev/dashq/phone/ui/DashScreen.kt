@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,12 +38,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.dashq.phone.data.RideRecord
@@ -57,7 +61,7 @@ private const val TAB_SETTINGS = 2
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DashScreen(state: DashUiState, actions: DashActions) {
-    var tab by remember { mutableStateOf(TAB_DASHBOARD) }
+    var tab by rememberSaveable { mutableStateOf(TAB_DASHBOARD) }
 
     Scaffold(
         topBar = {
@@ -66,7 +70,14 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
                 actions = {
                     AssistChip(
                         onClick = {},
-                        label = { Text(state.link) },
+                        label = {
+                            Text(
+                                state.link,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 170.dp),
+                            )
+                        },
                         leadingIcon = {
                             if (isBusy(state.link)) {
                                 LoadingIndicator(modifier = Modifier.size(16.dp))
@@ -83,7 +94,7 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
                 TAB_HISTORY -> HistoryContent(state.rides)
-                TAB_SETTINGS -> SettingsContent(state.debugLogs, actions)
+                TAB_SETTINGS -> SettingsContent(state, actions)
                 else -> DashboardContent(state, actions)
             }
         }
@@ -114,19 +125,19 @@ private fun FloatingNavigation(selected: Int, onSelect: (Int) -> Unit) {
                 NavigationBarItem(
                     selected = selected == TAB_DASHBOARD,
                     onClick = { onSelect(TAB_DASHBOARD) },
-                    icon = { Text("⌂") },
+                    icon = { Text("⌂", modifier = Modifier.clearAndSetSemantics {}) },
                     label = { Text("Dash") },
                 )
                 NavigationBarItem(
                     selected = selected == TAB_HISTORY,
                     onClick = { onSelect(TAB_HISTORY) },
-                    icon = { Text("⏱") },
+                    icon = { Text("⏱", modifier = Modifier.clearAndSetSemantics {}) },
                     label = { Text("History") },
                 )
                 NavigationBarItem(
                     selected = selected == TAB_SETTINGS,
                     onClick = { onSelect(TAB_SETTINGS) },
-                    icon = { Text("⚙") },
+                    icon = { Text("⚙", modifier = Modifier.clearAndSetSemantics {}) },
                     label = { Text("Settings") },
                 )
             }
@@ -166,6 +177,29 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
             average = state.rideAverage,
             top = state.rideTop,
         )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatCard("Service", serviceText(state.serviceRemainingKm), Modifier.weight(1f))
+            StatCard(
+                "Speed limit",
+                if (state.overspeedLimit > 0) "${state.overspeedLimit} km/h" else "off",
+                Modifier.weight(1f),
+            )
+        }
+
+        StatCard(
+            "Cluster",
+            "${state.clusterName}\nSKU ${state.clusterSku} · rev ${if (state.clusterRevision >= 0) state.clusterRevision else "--"}\nFW ${state.clusterVersion}",
+            Modifier.fillMaxWidth(),
+        )
+
+        if (state.lastEvent.isNotEmpty()) {
+            Text(
+                state.lastEvent,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = actions::connect, modifier = Modifier.weight(1f)) {
@@ -314,11 +348,18 @@ private fun RideHistoryCard(ride: RideRecord) {
     }
 }
 
+private fun serviceText(remainingKm: Int): String = when {
+    remainingKm == -1 -> "not set"
+    remainingKm <= 0 -> "DUE"
+    else -> "$remainingKm km to go"
+}
+
 @Composable
-private fun SettingsContent(debugLogs: Boolean, actions: DashActions) {
+private fun SettingsContent(state: DashUiState, actions: DashActions) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -331,7 +372,44 @@ private fun SettingsContent(debugLogs: Boolean, actions: DashActions) {
                 Text("Debug logs", style = MaterialTheme.typography.titleMedium)
                 Text("Show raw BLE frames and Mark/Clear controls", style = MaterialTheme.typography.bodySmall)
             }
-            Switch(checked = debugLogs, onCheckedChange = actions::setDebugLogs)
+            Switch(checked = state.debugLogs, onCheckedChange = actions::setDebugLogs)
+        }
+
+        Text("Overspeed alert", style = MaterialTheme.typography.titleMedium)
+        var overspeedText by remember(state.overspeedLimit) {
+            mutableStateOf(if (state.overspeedLimit > 0) state.overspeedLimit.toString() else "")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = overspeedText,
+                onValueChange = { overspeedText = it.filter(Char::isDigit) },
+                label = { Text("Limit km/h (blank = off)") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            Button(onClick = { actions.setOverspeedLimit(overspeedText.toIntOrNull() ?: 0) }) {
+                Text("Save")
+            }
+        }
+
+        Text("Service reminder", style = MaterialTheme.typography.titleMedium)
+        var intervalText by remember(state.serviceIntervalKm) {
+            mutableStateOf(state.serviceIntervalKm.toString())
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = intervalText,
+                onValueChange = { intervalText = it.filter(Char::isDigit) },
+                label = { Text("Interval km") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            Button(onClick = { intervalText.toIntOrNull()?.let(actions::setServiceInterval) }) {
+                Text("Save")
+            }
+        }
+        OutlinedButton(onClick = actions::resetService, modifier = Modifier.fillMaxWidth()) {
+            Text("Reset service (odometer now)")
         }
 
         OutlinedButton(

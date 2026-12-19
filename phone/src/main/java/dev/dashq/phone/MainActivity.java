@@ -6,9 +6,13 @@ import dev.dashq.phone.ui.DashActions;
 import dev.dashq.phone.ui.DashCompose;
 import dev.dashq.phone.core.RideSnapshot;
 import dev.dashq.phone.core.RideStateMachine;
+import dev.dashq.phone.core.SafeText;
 import dev.dashq.phone.data.RideHistoryStore;
 import dev.dashq.phone.data.RideRecord;
 import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
@@ -39,6 +43,7 @@ import android.provider.Settings;
 import android.text.InputType;
 import android.util.Log;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -51,6 +56,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
@@ -58,6 +64,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
@@ -80,18 +88,33 @@ public class MainActivity extends ComponentActivity implements DashActions {
     private static final UUID CCC_UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
 
     private static final int REQ_PERMS = 10;
+    private static final int REQ_NOTIFY = 11;
     private static final long RECONNECT_DELAY_MS = 3000;
     private static final String PREFS = "dashq";
     private static final String PREF_DEBUG_LOGS = "debug_logs";
+    private static final String PREF_OVERSPEED = "overspeed_kmh";
+    private static final String PREF_SERVICE_INTERVAL = "service_interval_km";
+    private static final String PREF_SERVICE_ODO = "service_odo";
+    private static final String ALERT_CHANNEL = "dashq_alerts";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final RideStateMachine rideMachine = new RideStateMachine();
+    private final ArrayDeque<WriteRequest> writeQueue = new ArrayDeque<>();
+    private final ExecutorService logExecutor = Executors.newSingleThreadExecutor();
+    private boolean writeInFlight;
 
     private RideHistoryStore rideStore;
     private RideSnapshot lastRide;
     private boolean wasRiding;
     private int rideStartBattery = -1;
     private int lastBatteryPct = -1;
+    private int overspeedLimit;
+    private boolean overspeedActive;
+    private int serviceIntervalKm;
+    private int serviceOdo;
+    private double lastOdometer = -1;
+    private double lastTripA = -1;
+    private double lastTripB = -1;
 
     private BluetoothAdapter adapter;
     private BluetoothLeScanner scanner;
@@ -109,12 +132,19 @@ public class MainActivity extends ComponentActivity implements DashActions {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         initLogFile();
         buildUi();
         registerBondReceiver();
 
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         DashCompose.setDebugLogs(prefs.getBoolean(PREF_DEBUG_LOGS, false));
+
+        overspeedLimit = prefs.getInt(PREF_OVERSPEED, 0);
+        serviceIntervalKm = prefs.getInt(PREF_SERVICE_INTERVAL, 6000);
+        serviceOdo = prefs.getInt(PREF_SERVICE_ODO, 0);
+        DashCompose.setOverspeedLimit(overspeedLimit);
+        DashCompose.setServiceIntervalKm(serviceIntervalKm);
 
         rideStore = new RideHistoryStore(new File(getFilesDir(), "rides.tsv"));
         DashCompose.setRides(rideStore.load());
@@ -135,14 +165,17 @@ public class MainActivity extends ComponentActivity implements DashActions {
     private void writeLogLine(String line) {
         if (logFile == null) return;
         String stamp = new SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).format(new Date());
-        try (FileWriter writer = new FileWriter(logFile, true)) {
-            writer.write(stamp);
-            writer.write(' ');
-            writer.write(line);
-            writer.write('\n');
-        } catch (IOException e) {
-            Log.w(TAG, "Log write failed", e);
-        }
+        File file = logFile;
+        logExecutor.execute(() -> {
+            try (FileWriter writer = new FileWriter(file, true)) {
+                writer.write(stamp);
+                writer.write(' ');
+                writer.write(line);
+                writer.write('\n');
+            } catch (IOException e) {
+                Log.w(TAG, "Log write failed", e);
+            }
+        });
     }
 
     // ------------------------------------------------------------------ UI
@@ -172,6 +205,13 @@ public class MainActivity extends ComponentActivity implements DashActions {
         return new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
     }
 
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+        }
+    }
+
     private boolean hasPermissions() {
         for (String p : requiredPermissions()) {
             if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false;
@@ -182,9 +222,14 @@ public class MainActivity extends ComponentActivity implements DashActions {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == REQ_NOTIFY) return;
         if (requestCode != REQ_PERMS) return;
-        if (hasPermissions()) startScan();
-        else toast("Bluetooth permissions are required");
+        if (hasPermissions()) {
+            startScan();
+            requestNotificationPermissionIfNeeded();
+        } else {
+            toast("Bluetooth permissions are required");
+        }
     }
 
     // ------------------------------------------------------------ scanning
@@ -230,16 +275,19 @@ public class MainActivity extends ComponentActivity implements DashActions {
             toast("Bluetooth permission missing");
             return;
         }
-        handler.postDelayed(() -> {
-            if (scanning) {
-                stopScan();
-                setStatus("No iQube found - tap Scan & connect again");
-            }
-        }, 20000);
+        handler.postDelayed(scanTimeoutRunnable, 20000);
     }
+
+    private final Runnable scanTimeoutRunnable = () -> {
+        if (scanning) {
+            stopScan();
+            setStatus("No iQube found - tap Connect again");
+        }
+    };
 
     private void stopScan() {
         scanning = false;
+        handler.removeCallbacks(scanTimeoutRunnable);
         try {
             if (scanner != null) scanner.stopScan(scanCallback);
         } catch (SecurityException ignored) {
@@ -371,6 +419,8 @@ public class MainActivity extends ComponentActivity implements DashActions {
         BleLink.setWriter(null);
         stopStatusLoop();
         handler.removeCallbacks(reconnectRunnable);
+        writeQueue.clear();
+        writeInFlight = false;
         if (gatt != null) {
             try {
                 gatt.disconnect();
@@ -412,6 +462,38 @@ public class MainActivity extends ComponentActivity implements DashActions {
         DashCompose.setDebugLogs(enabled);
     }
 
+    @Override
+    public void setOverspeedLimit(int kmh) {
+        overspeedLimit = Math.max(0, kmh);
+        overspeedActive = false;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putInt(PREF_OVERSPEED, overspeedLimit).apply();
+        DashCompose.setOverspeedLimit(overspeedLimit);
+    }
+
+    @Override
+    public void setServiceInterval(int km) {
+        if (km <= 0) return;
+        serviceIntervalKm = km;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putInt(PREF_SERVICE_INTERVAL, km).apply();
+        DashCompose.setServiceIntervalKm(km);
+        if (lastOdometer >= 0) updateService(lastOdometer);
+    }
+
+    @Override
+    public void resetService() {
+        if (lastOdometer < 0) {
+            toast("No odometer yet");
+            return;
+        }
+        serviceOdo = (int) Math.round(lastOdometer);
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putInt(PREF_SERVICE_ODO, serviceOdo).apply();
+        updateService(lastOdometer);
+        event("Service reset at " + serviceOdo + " km");
+    }
+
     private final BroadcastReceiver bondReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -442,6 +524,13 @@ public class MainActivity extends ComponentActivity implements DashActions {
     private final BluetoothGattCallback gattCallback = new BluetoothGattCallback() {
         @Override
         public void onConnectionStateChange(BluetoothGatt g, int status, int newState) {
+            if (gatt != null && g != gatt) {
+                try {
+                    g.close();
+                } catch (Exception ignored) {
+                }
+                return;
+            }
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 reconnectAttempts = 0;
                 handler.removeCallbacks(reconnectRunnable);
@@ -454,14 +543,16 @@ public class MainActivity extends ComponentActivity implements DashActions {
                 setStatus("Disconnected (status " + status + ")");
                 setLink("disconnected");
                 stopStatusLoop();
-                if (gatt != null) {
-                    try {
-                        gatt.close();
-                    } catch (Exception ignored) {
-                    }
+                if (g == gatt) {
+                    writeQueue.clear();
+                    writeInFlight = false;
                     gatt = null;
+                    scheduleReconnect();
                 }
-                scheduleReconnect();
+                try {
+                    g.close();
+                } catch (Exception ignored) {
+                }
             }
         }
 
@@ -506,7 +597,11 @@ public class MainActivity extends ComponentActivity implements DashActions {
 
         @Override
         public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic characteristic, int status) {
-            Log.i(TAG, "write " + characteristic.getUuid() + " status=" + status);
+            handler.post(() -> {
+                Log.i(TAG, "write " + characteristic.getUuid() + " status=" + status);
+                writeInFlight = false;
+                drainWriteQueue();
+            });
         }
 
         @Override
@@ -537,6 +632,10 @@ public class MainActivity extends ComponentActivity implements DashActions {
                     lastBatteryPct = frame.battery;
                 }
                 if (frame.dataId == IqubeFrame.DATA_SPEED) {
+                    lastOdometer = frame.odometer;
+                    checkOverspeed(frame.speed);
+                    updateService(frame.odometer);
+
                     RideSnapshot ride = rideMachine.onFrame(
                             frame.speed, frame.odometer, frame.mode, frame.ignitionOn,
                             System.currentTimeMillis());
@@ -551,6 +650,16 @@ public class MainActivity extends ComponentActivity implements DashActions {
                     }
                     lastRide = ride;
                     wasRiding = ride.getActive();
+                }
+                if (frame.dataId == IqubeFrame.DATA_TRIP) {
+                    if (lastTripA > 0.5 && frame.tripA < lastTripA - 0.5) {
+                        event(String.format(Locale.ROOT, "TRIP A reset (was %.1f km)", lastTripA));
+                    }
+                    if (lastTripB > 0.5 && frame.tripB < lastTripB - 0.5) {
+                        event(String.format(Locale.ROOT, "TRIP B reset (was %.1f km)", lastTripB));
+                    }
+                    lastTripA = frame.tripA;
+                    lastTripB = frame.tripB;
                 }
             }
         });
@@ -604,10 +713,8 @@ public class MainActivity extends ComponentActivity implements DashActions {
             toast("Enter a rider name");
             return;
         }
-        byte[] nameBytes = name.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        if (nameBytes.length > 17) {
-            nameBytes = java.util.Arrays.copyOf(nameBytes, 17);
-        }
+        byte[] nameBytes = SafeText.truncateUtf8(name, 17)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
         byte[] packet = new byte[20];
         packet[0] = 0x5B;
         packet[1] = 0x52;
@@ -617,25 +724,64 @@ public class MainActivity extends ComponentActivity implements DashActions {
     }
 
     private void writeToScooter(byte[] packet, String label) {
+        handler.post(() -> {
+            writeQueue.addLast(new WriteRequest(packet, label));
+            drainWriteQueue();
+        });
+    }
+
+    /**
+     * Sends one write at a time. BluetoothGatt accepts a single outstanding
+     * operation, so a second write while one is in flight would be dropped.
+     */
+    private void drainWriteQueue() {
+        if (writeInFlight || writeQueue.isEmpty()) return;
+
         BluetoothGattCharacteristic characteristic = writeCharacteristic;
         if (gatt == null || characteristic == null) {
-            toast("Not connected");
+            writeQueue.clear();
             return;
         }
         if ((characteristic.getProperties() & BluetoothGattCharacteristic.PROPERTY_WRITE) == 0) {
+            writeQueue.clear();
             setStatus("Write characteristic is not writable");
             return;
         }
+
+        WriteRequest request = writeQueue.pollFirst();
+        if (request == null) return;
+
+        boolean started;
         try {
             if (Build.VERSION.SDK_INT >= 33) {
-                gatt.writeCharacteristic(characteristic, packet, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+                int result = gatt.writeCharacteristic(characteristic, request.data,
+                        BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+                started = result == android.bluetooth.BluetoothStatusCodes.SUCCESS;
             } else {
                 characteristic.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
-                characteristic.setValue(packet);
-                gatt.writeCharacteristic(characteristic);
+                characteristic.setValue(request.data);
+                started = gatt.writeCharacteristic(characteristic);
             }
-            appendRaw("TX " + IqubeFrame.hex(packet) + "  (" + label + ")");
-        } catch (SecurityException ignored) {
+        } catch (SecurityException e) {
+            started = false;
+        }
+
+        if (!started) {
+            writeQueue.addFirst(request);
+            handler.postDelayed(this::drainWriteQueue, 250);
+            return;
+        }
+        writeInFlight = true;
+        appendRaw("TX " + IqubeFrame.hex(request.data) + "  (" + request.label + ")");
+    }
+
+    private static final class WriteRequest {
+        final byte[] data;
+        final String label;
+
+        WriteRequest(byte[] data, String label) {
+            this.data = data;
+            this.label = label;
         }
     }
 
@@ -697,6 +843,51 @@ public class MainActivity extends ComponentActivity implements DashActions {
         DashCompose.applyRide(new RideSnapshot());
     }
 
+    private void checkOverspeed(int speedKmh) {
+        if (overspeedLimit <= 0) return;
+        boolean over = speedKmh > overspeedLimit;
+        if (over && !overspeedActive) {
+            String message = "Overspeed: " + speedKmh + " km/h (limit " + overspeedLimit + ")";
+            event(message);
+            notifyAlert(message);
+        }
+        overspeedActive = over;
+    }
+
+    private void updateService(double odometerKm) {
+        if (serviceOdo <= 0) {
+            DashCompose.setServiceRemainingKm(-1);
+            return;
+        }
+        int remaining = (int) Math.round(serviceIntervalKm - (odometerKm - serviceOdo));
+        DashCompose.setServiceRemainingKm(remaining);
+    }
+
+    private void event(String text) {
+        appendRaw(text);
+        DashCompose.setLastEvent(text);
+    }
+
+    private void notifyAlert(String text) {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        if (manager.getNotificationChannel(ALERT_CHANNEL) == null) {
+            manager.createNotificationChannel(new NotificationChannel(
+                    ALERT_CHANNEL, "dashq alerts", NotificationManager.IMPORTANCE_DEFAULT));
+        }
+        Notification notification = new Notification.Builder(this, ALERT_CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle("dashq")
+                .setContentText(text)
+                .setAutoCancel(true)
+                .build();
+        manager.notify((int) (System.currentTimeMillis() & 0x7FFFFFFF), notification);
+    }
+
     private void appendRaw(String line) {
         writeLogLine(line);
         DashCompose.addRaw(line);
@@ -723,5 +914,6 @@ public class MainActivity extends ComponentActivity implements DashActions {
             }
             gatt = null;
         }
+        logExecutor.shutdown();
     }
 }

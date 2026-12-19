@@ -208,6 +208,21 @@ public class IqubeFrameTest {
     }
 
     @Test
+    public void versionFrameDecodes() {
+        byte[] frame = new byte[20];
+        frame[0] = 0x5A;
+        frame[1] = (byte) 0x9D;
+        frame[2] = 2;
+        frame[3] = 1;
+        frame[4] = 4;
+        frame[19] = (byte) 0xFF;
+
+        IqubeFrame f = IqubeFrame.parse(frame);
+        assertNotNull(f);
+        assertEquals("2.14", f.version);
+    }
+
+    @Test
     public void hexHelper() {
         assertEquals("5A10", IqubeFrame.hex(new byte[]{0x5A, 0x10}));
         assertEquals("", IqubeFrame.hex(new byte[0]));

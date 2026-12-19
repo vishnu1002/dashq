@@ -20,6 +20,14 @@ data class DashUiState(
     val rideTop: Int = 0,
     val debugLogs: Boolean = false,
     val rides: List<RideRecord> = emptyList(),
+    val clusterName: String = "--",
+    val clusterSku: String = "--",
+    val clusterVersion: String = "--",
+    val clusterRevision: Int = -1,
+    val overspeedLimit: Int = 0,
+    val serviceIntervalKm: Int = 6000,
+    val serviceRemainingKm: Int = -1,
+    val lastEvent: String = "",
     val rawLines: List<String> = emptyList(),
 )
 
@@ -32,4 +40,7 @@ interface DashActions {
     fun sendRiderName(name: String)
     fun openNotificationAccess()
     fun setDebugLogs(enabled: Boolean)
+    fun setOverspeedLimit(kmh: Int)
+    fun setServiceInterval(km: Int)
+    fun resetService()
 }

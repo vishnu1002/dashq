@@ -166,6 +166,53 @@ class RideStateMachineTest {
     }
 
     @Test
+    fun snapshotCarriesTimestamps() {
+        val ride = frame(5, 10, 0.0)
+        assertEquals(5000L, ride.startedAtMs)
+        assertEquals(5000L, ride.lastTimestampMs)
+    }
+
+    @Test
+    fun elapsedTimeIncludesStops() {
+        frame(0, 0, 0.0)
+        frame(1, 10, 0.0)
+        frame(6, 10, 0.0)
+        val ride = frame(11, 10, 0.0)
+        assertEquals(10L, ride.elapsedSeconds)
+    }
+
+    @Test
+    fun averageIsZeroWithoutMovement() {
+        frame(0, 0, 0.0)
+        val ride = frame(1, 0, 0.0)
+        assertEquals(0.0, ride.averageSpeedKmh, 0.001)
+    }
+
+    @Test
+    fun longGapIsClamped() {
+        frame(0, 0, 0.0)
+        frame(1, 10, 0.0)
+        val ride = frame(11, 10, 0.0)
+        assertEquals(2L, ride.movingSeconds)
+    }
+
+    @Test
+    fun secondRideResetsBestTimes() {
+        frame(0, 0, 0.0)
+        frame(1, 10, 0.0)
+        frame(2, 20, 0.0)
+        val first = frame(3, 30, 0.0)
+        assertEquals(3.0, first.best0to30Seconds!!, 0.001)
+
+        frame(4, 0, 0.0, ignition = false)
+        frame(1000, 0, 0.0, ignition = false) // ends after the pause timeout
+
+        frame(1001, 0, 0.0)
+        val second = frame(1002, 10, 0.0)
+        assertNull(second.best0to30Seconds)
+    }
+
+    @Test
     fun newRideResetsTotals() {
         frame(0, 0, 0.0)
         frame(1, 10, 0.1)
