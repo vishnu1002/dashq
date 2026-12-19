@@ -49,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -158,12 +160,16 @@ private fun NavPillItem(icon: String, label: String, selected: Boolean, onClick:
     val background = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
     val foreground = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
     else MaterialTheme.colorScheme.onSurfaceVariant
+    val haptics = LocalHapticFeedback.current
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .clickable(onClick = onClick)
+            .clickable {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
             .background(background)
             .padding(horizontal = 18.dp, vertical = 8.dp)
             .semantics { contentDescription = label },
@@ -173,8 +179,19 @@ private fun NavPillItem(icon: String, label: String, selected: Boolean, onClick:
     }
 }
 
+/** Light haptic tick for custom tap handlers. */
+@Composable
+private fun rememberTap(): (() -> Unit) -> Unit {
+    val haptics = LocalHapticFeedback.current
+    return { action ->
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        action()
+    }
+}
+
 @Composable
 private fun DashboardContent(state: DashUiState, actions: DashActions) {
+    val tap = rememberTap()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -252,7 +269,7 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
-            Button(onClick = { actions.sendRiderName(riderName) }) {
+            Button(onClick = { tap { actions.sendRiderName(riderName) } }) {
                 Text("Send")
             }
         }
@@ -293,10 +310,11 @@ private fun ConnectionCard(state: DashUiState, actions: DashActions) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Button(onClick = actions::connect, modifier = Modifier.weight(1f)) {
+                val tap = rememberTap()
+                Button(onClick = { tap { actions.connect() } }, modifier = Modifier.weight(1f)) {
                     Text("Connect")
                 }
-                TextButton(onClick = actions::disconnect) {
+                TextButton(onClick = { tap { actions.disconnect() } }) {
                     Text("Disconnect")
                 }
             }
