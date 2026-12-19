@@ -1,8 +1,11 @@
 package dev.dashq.phone.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,8 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -24,14 +28,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,8 +45,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,43 +110,53 @@ private fun isBusy(link: String): Boolean =
     link.contains("Waiting", true) || link.contains("Connecting", true) ||
         link.contains("Scanning", true) || link.contains("Pairing", true)
 
+/**
+ * A single floating pill with the three tabs. No bar or background layer behind it.
+ */
 @Composable
 private fun FloatingNavigation(selected: Int, onSelect: (Int) -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 28.dp, vertical = 14.dp),
+            .padding(bottom = 18.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 3.dp,
-            shadowElevation = 6.dp,
+            shadowElevation = 8.dp,
         ) {
-            NavigationBar(containerColor = Color.Transparent) {
-                NavigationBarItem(
-                    selected = selected == TAB_DASHBOARD,
-                    onClick = { onSelect(TAB_DASHBOARD) },
-                    icon = { Text("⌂", modifier = Modifier.clearAndSetSemantics {}) },
-                    label = { Text("Dash") },
-                )
-                NavigationBarItem(
-                    selected = selected == TAB_HISTORY,
-                    onClick = { onSelect(TAB_HISTORY) },
-                    icon = { Text("⏱", modifier = Modifier.clearAndSetSemantics {}) },
-                    label = { Text("History") },
-                )
-                NavigationBarItem(
-                    selected = selected == TAB_SETTINGS,
-                    onClick = { onSelect(TAB_SETTINGS) },
-                    icon = { Text("⚙", modifier = Modifier.clearAndSetSemantics {}) },
-                    label = { Text("Settings") },
-                )
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NavPillItem("⌂", "Dash", selected == TAB_DASHBOARD) { onSelect(TAB_DASHBOARD) }
+                NavPillItem("⏱", "History", selected == TAB_HISTORY) { onSelect(TAB_HISTORY) }
+                NavPillItem("⚙", "Settings", selected == TAB_SETTINGS) { onSelect(TAB_SETTINGS) }
             }
         }
+    }
+}
+
+@Composable
+private fun NavPillItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
+    val background = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+    val foreground = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+    else MaterialTheme.colorScheme.onSurfaceVariant
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .background(background)
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+            .semantics { contentDescription = label },
+    ) {
+        Text(icon, fontSize = 28.sp, color = foreground)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = foreground)
     }
 }
 
@@ -157,8 +172,16 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
         SpeedHero(speed = state.speed, battery = state.battery)
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard("Range", if (state.range >= 0) String.format(Locale.ROOT, "%.1f km", state.range) else "--", Modifier.weight(1f))
-            StatCard("Odometer", if (state.odometer >= 0) String.format(Locale.ROOT, "%.1f km", state.odometer) else "--", Modifier.weight(1f))
+            StatCard(
+                "Range",
+                if (state.range >= 0) String.format(Locale.ROOT, "%.1f km", state.range) else "--",
+                Modifier.weight(1f),
+            )
+            StatCard(
+                "Odometer",
+                if (state.odometer >= 0) String.format(Locale.ROOT, "%.1f km", state.odometer) else "--",
+                Modifier.weight(1f),
+            )
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -166,10 +189,13 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
             StatCard("Mode", state.mode, Modifier.weight(1f))
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard("Ignition", state.ignition?.let { if (it) "ON" else "OFF" } ?: "--", Modifier.weight(1f))
-            StatCard("b11 / b12", "${if (state.lock >= 0) state.lock else "--"} / ${if (state.trunk >= 0) state.trunk else "--"}", Modifier.weight(1f))
-        }
+        StatCard(
+            "Ignition",
+            state.ignition?.let { if (it) "ON" else "OFF" } ?: "--",
+            Modifier.fillMaxWidth(),
+        )
+
+        AuxBytesCard(lock = state.lock, trunk = state.trunk)
 
         RideCard(
             km = state.rideKm,
@@ -177,6 +203,8 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
             average = state.rideAverage,
             top = state.rideTop,
         )
+
+        ConnectionCard(state = state, actions = actions)
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatCard("Service", serviceText(state.serviceRemainingKm), Modifier.weight(1f))
@@ -201,15 +229,6 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = actions::connect, modifier = Modifier.weight(1f)) {
-                Text("Connect")
-            }
-            OutlinedButton(onClick = actions::disconnect, modifier = Modifier.weight(1f)) {
-                Text("Disconnect")
-            }
-        }
-
         var riderName by remember { mutableStateOf("dashq") }
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -226,15 +245,71 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
                 Text("Send")
             }
         }
+    }
+}
 
-        if (state.debugLogs) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = actions::mark) { Text("Mark") }
-                OutlinedButton(onClick = actions::clearLog) { Text("Clear log") }
+@Composable
+private fun ConnectionCard(state: DashUiState, actions: DashActions) {
+    val active = state.link.contains("ready", true) || state.link.contains("awake", true)
+    val dotColor = if (active) Color(0xFF4CAF50) else MaterialTheme.colorScheme.outline
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(dotColor),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Scooter", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        state.link,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(onClick = actions::connect, modifier = Modifier.weight(1f)) {
+                    Text("Connect")
+                }
+                TextButton(onClick = actions::disconnect) {
+                    Text("Disconnect")
+                }
+            }
+        }
+    }
+}
 
-            Text("Raw frames", style = MaterialTheme.typography.titleMedium)
-            RawLog(state.rawLines)
+@Composable
+private fun AuxBytesCard(lock: Int, trunk: Int) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("Aux bytes", style = MaterialTheme.typography.labelMedium)
+            Text(
+                "b11 ${if (lock >= 0) lock else "--"} · b12 ${if (trunk >= 0) trunk else "--"}",
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                "Raw bytes 11/12 of the 0x11 frame. TVS labels them lock/trunk, but they never changed on the iQube.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -361,63 +436,123 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Debug logs", style = MaterialTheme.typography.titleMedium)
-                Text("Show raw BLE frames and Mark/Clear controls", style = MaterialTheme.typography.bodySmall)
-            }
-            Switch(checked = state.debugLogs, onCheckedChange = actions::setDebugLogs)
-        }
-
-        Text("Overspeed alert", style = MaterialTheme.typography.titleMedium)
-        var overspeedText by remember(state.overspeedLimit) {
-            mutableStateOf(if (state.overspeedLimit > 0) state.overspeedLimit.toString() else "")
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = overspeedText,
-                onValueChange = { overspeedText = it.filter(Char::isDigit) },
-                label = { Text("Limit km/h (blank = off)") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
+        SettingsSection("Display") {
+            SettingSwitch(
+                title = "Debug logs",
+                subtitle = "Show the BLE log console at the bottom of this page",
+                checked = state.debugLogs,
+                onCheckedChange = actions::setDebugLogs,
             )
-            Button(onClick = { actions.setOverspeedLimit(overspeedText.toIntOrNull() ?: 0) }) {
-                Text("Save")
+        }
+
+        SettingsSection("Alerts") {
+            Text("Overspeed limit", style = MaterialTheme.typography.titleSmall)
+            var overspeedText by remember(state.overspeedLimit) {
+                mutableStateOf(if (state.overspeedLimit > 0) state.overspeedLimit.toString() else "")
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = overspeedText,
+                    onValueChange = { overspeedText = it.filter(Char::isDigit) },
+                    label = { Text("km/h (blank = off)") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(onClick = { actions.setOverspeedLimit(overspeedText.toIntOrNull() ?: 0) }) {
+                    Text("Save")
+                }
             }
         }
 
-        Text("Service reminder", style = MaterialTheme.typography.titleMedium)
-        var intervalText by remember(state.serviceIntervalKm) {
-            mutableStateOf(state.serviceIntervalKm.toString())
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = intervalText,
-                onValueChange = { intervalText = it.filter(Char::isDigit) },
-                label = { Text("Interval km") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
+        SettingsSection("Maintenance") {
+            Text("Service interval", style = MaterialTheme.typography.titleSmall)
+            var intervalText by remember(state.serviceIntervalKm) {
+                mutableStateOf(state.serviceIntervalKm.toString())
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = intervalText,
+                    onValueChange = { intervalText = it.filter(Char::isDigit) },
+                    label = { Text("km") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(onClick = { intervalText.toIntOrNull()?.let(actions::setServiceInterval) }) {
+                    Text("Save")
+                }
+            }
+            OutlinedButton(onClick = actions::resetService, modifier = Modifier.fillMaxWidth()) {
+                Text("Reset service")
+            }
+            Text(
+                "Records the current odometer as the last service point, so the reminder counts from now.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = { intervalText.toIntOrNull()?.let(actions::setServiceInterval) }) {
-                Text("Save")
-            }
-        }
-        OutlinedButton(onClick = actions::resetService, modifier = Modifier.fillMaxWidth()) {
-            Text("Reset service (odometer now)")
         }
 
-        OutlinedButton(
-            onClick = actions::openNotificationAccess,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Notification access")
+        SettingsSection("Permissions") {
+            OutlinedButton(onClick = actions::openNotificationAccess, modifier = Modifier.fillMaxWidth()) {
+                Text("Notification access")
+            }
+            Text(
+                "Needed for caller info and Google Maps navigation on the cluster.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+
+        if (state.debugLogs) {
+            SettingsSection("Log console") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = actions::mark) { Text("Mark") }
+                    OutlinedButton(onClick = actions::clearLog) { Text("Clear") }
+                }
+                RawLog(state.rawLines)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingSwitch(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -441,20 +576,18 @@ private fun RawLog(lines: List<String>) {
     LaunchedEffect(lines.size) {
         if (lines.isNotEmpty()) listState.scrollToItem(lines.size - 1)
     }
-    Card(modifier = Modifier.fillMaxWidth()) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .height(240.dp)
-                .padding(8.dp),
-        ) {
-            items(lines) { line ->
-                Text(
-                    text = line,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                )
-            }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(260.dp),
+    ) {
+        items(lines) { line ->
+            Text(
+                text = line,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+            )
         }
     }
 }
