@@ -60,7 +60,7 @@ Status values: `Not started` / `In progress` / `Done` / `Blocked`.
 
 | ID | Task | Depends on | Status |
 | --- | --- | --- | --- |
-| P0-1 | Add Kotlin plugin and Compose compiler plugin | - | Not started |
+| P0-1 | Enable Kotlin via AGP 9 built-in Kotlin (no standalone Kotlin plugin) | - | Done |
 | P0-2 | Add Compose BOM, Material3 (Expressive), activity-compose, lifecycle-runtime-compose | P0-1 | Not started |
 | P0-3 | Set `android.useAndroidX=true`, enable `buildFeatures.compose` | P0-1 | Not started |
 | P0-4 | Create `ui/theme` with M3 Expressive color roles, type scale, shapes, motion scheme | P0-2 | Not started |
@@ -100,8 +100,8 @@ Exit criteria: data and logging survive backgrounding and ignition cycles.
 
 | ID | Task | Depends on | Status |
 | --- | --- | --- | --- |
-| P3-1 | Port `IqubeFrame` to Kotlin, port its tests first | P0-1 | Not started |
-| P3-2 | Port `NavText` and `NavigationPacket` with tests | P3-1 | Not started |
+| P3-1 | Port `IqubeFrame` to Kotlin, port its tests first | P0-1 | Done |
+| P3-2 | Port `NavText` and `NavigationPacket` with tests | P3-1 | Done |
 | P3-3 | Add `RideStateMachine` (start/pause/resume/end) with JVM tests | P3-1 | Not started |
 | P3-4 | Define `BleTransport` interface and a fake implementation | P3-1 | Not started |
 | P3-5 | Port `GattClient` to Kotlin behind `BleTransport`, test with the fake | P3-4 | Not started |
@@ -200,14 +200,14 @@ immutable state, `derivedStateOf` where useful, R8 with the Compose defaults.
 
 ## 7. Progress
 
-Tasks: 0 done of 46 total.
+Tasks: 3 done of 46 total.
 
 | Phase | Tasks | Done | Status |
 | --- | --- | --- | --- |
-| P0 Bootstrap | 7 | 0 | Not started |
+| P0 Bootstrap | 7 | 1 | In progress |
 | P1 State bridge | 5 | 0 | Not started |
 | P2 Foreground service | 6 | 0 | Not started |
-| P3 Core to Kotlin | 6 | 0 | Not started |
+| P3 Core to Kotlin | 6 | 2 | In progress |
 | P4 UI migration | 6 | 0 | Not started |
 | P5 Features | 11 | 0 | Not started |
 | P6 Polish/release | 5 | 0 | Not started |
@@ -222,6 +222,7 @@ Tasks: 0 done of 46 total.
 | 2026-12-19 | Keep BLE/parser in Java first; migrate the core to Kotlin gradually with tests. |
 | 2026-12-19 | Rust rejected: no CPU-bound core, BLE needs the Android framework, adds size and complexity. |
 | 2026-12-19 | Single module with layered packages; extract a pure `:core` only if needed. |
+| 2026-12-19 | AGP 9 provides built-in Kotlin, so no standalone `org.jetbrains.kotlin.android` plugin is applied. |
 | 2026-12-19 | Profile picture transfer is not pursued (iQube disables it); wallpaper/docs stay conditional. |
 
 ---
