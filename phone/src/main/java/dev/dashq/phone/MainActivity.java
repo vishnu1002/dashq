@@ -1,7 +1,11 @@
 package dev.dashq.phone;
 
 import android.Manifest;
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
+import dev.dashq.phone.ui.DashActions;
+import dev.dashq.phone.ui.DashCompose;
+import dev.dashq.phone.core.RideSnapshot;
+import dev.dashq.phone.core.RideStateMachine;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -62,7 +66,7 @@ import javax.crypto.spec.SecretKeySpec;
  * It talks directly to the vehicle's BLE cluster link, so it needs no TVS account,
  * no server and no internet permission.
  */
-public class MainActivity extends Activity {
+public class MainActivity extends ComponentActivity implements DashActions {
 
     private static final String TAG = "DashqBle";
 
@@ -76,7 +80,7 @@ public class MainActivity extends Activity {
     private static final long RECONNECT_DELAY_MS = 3000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final StringBuilder rawLog = new StringBuilder();
+    private final RideStateMachine rideMachine = new RideStateMachine();
 
     private BluetoothAdapter adapter;
     private BluetoothLeScanner scanner;
@@ -88,24 +92,8 @@ public class MainActivity extends Activity {
     private int reconnectAttempts;
     private File logFile;
 
-    private TextView statusView;
-    private TextView speedView;
-    private TextView batteryView;
-    private TextView rangeView;
-    private TextView odoView;
-    private TextView tripView;
-    private TextView modeView;
-    private TextView ignitionView;
-    private TextView lockView;
-    private TextView trunkView;
-    private TextView linkView;
-    private TextView logView;
-    private ScrollView logScroll;
-    private Button connectButton;
-    private Button disconnectButton;
     private BluetoothGattCharacteristic writeCharacteristic;
     private boolean statusLoopRunning;
-    private EditText riderNameInput;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -143,130 +131,11 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ UI
 
     private void buildUi() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(16);
-        root.setPadding(pad, pad, pad, pad);
-
-        TextView title = new TextView(this);
-        title.setText("dashq");
-        title.setTextSize(30);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        root.addView(title);
-
-        statusView = new TextView(this);
-        statusView.setText("Idle");
-        statusView.setTextSize(14);
-        statusView.setPadding(0, dp(4), 0, dp(12));
-        root.addView(statusView);
-
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-
-        connectButton = new Button(this);
-        connectButton.setText("Scan & connect");
-        connectButton.setOnClickListener(v -> startScan());
-        buttons.addView(connectButton);
-
-        disconnectButton = new Button(this);
-        disconnectButton.setText("Disconnect");
-        disconnectButton.setEnabled(false);
-        disconnectButton.setOnClickListener(v -> disconnect());
-        buttons.addView(disconnectButton);
-
-        root.addView(buttons);
-
-        LinearLayout nameRow = new LinearLayout(this);
-        nameRow.setOrientation(LinearLayout.HORIZONTAL);
-
-        riderNameInput = new EditText(this);
-        riderNameInput.setHint("Rider name");
-        riderNameInput.setText("dashq");
-        nameRow.addView(riderNameInput, new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        Button nameButton = new Button(this);
-        nameButton.setText("Send name");
-        nameButton.setOnClickListener(v -> sendRiderName());
-        nameRow.addView(nameButton);
-
-        root.addView(nameRow);
-
-        Button notificationButton = new Button(this);
-        notificationButton.setText("Notification access");
-        notificationButton.setOnClickListener(v ->
-                startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
-        root.addView(notificationButton);
-
-        LinearLayout logButtons = new LinearLayout(this);
-        logButtons.setOrientation(LinearLayout.HORIZONTAL);
-
-        Button clearButton = new Button(this);
-        clearButton.setText("Clear log");
-        clearButton.setOnClickListener(v -> {
-            rawLog.setLength(0);
-            logView.setText("");
-            writeLogLine("--- log cleared ---");
-        });
-        logButtons.addView(clearButton);
-
-        Button markButton = new Button(this);
-        markButton.setText("Mark");
-        markButton.setOnClickListener(v -> {
-            String stamp = new SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).format(new Date());
-            appendRaw("MARK " + stamp);
-            toast("Marked " + stamp);
-        });
-        logButtons.addView(markButton);
-
-        root.addView(logButtons);
-
-        speedView = addRow(root, "Speed");
-        speedView.setTextSize(28);
-        batteryView = addRow(root, "Battery");
-        rangeView = addRow(root, "Range");
-        odoView = addRow(root, "Odometer");
-        tripView = addRow(root, "Trip");
-        modeView = addRow(root, "Mode");
-        ignitionView = addRow(root, "IG (cluster)");
-        lockView = addRow(root, "b11 (lock?)");
-        trunkView = addRow(root, "b12 (trunk?)");
-        linkView = addRow(root, "Link");
-
-        TextView rawTitle = new TextView(this);
-        rawTitle.setText("Raw frames");
-        rawTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        rawTitle.setPadding(0, dp(16), 0, dp(4));
-        root.addView(rawTitle);
-
-        logView = new TextView(this);
-        logView.setTextSize(9);
-        logView.setTypeface(Typeface.MONOSPACE);
-        logView.setTextIsSelectable(true);
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(logView);
-        logScroll = scroll;
-        root.addView(scroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        setContentView(root);
-    }
-
-    private TextView addRow(LinearLayout parent, String label) {
-        TextView tv = new TextView(this);
-        tv.setText(label + ": --");
-        tv.setTextSize(16);
-        tv.setPadding(0, dp(6), 0, dp(6));
-        parent.addView(tv);
-        return tv;
-    }
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        DashCompose.setContent(this, this);
     }
 
     private void setStatus(String text) {
-        runOnUiThread(() -> statusView.setText(text));
+        DashCompose.setLink(text);
         Log.i(TAG, text);
     }
 
@@ -460,8 +329,6 @@ public class MainActivity extends Activity {
             toast("Bluetooth permission missing");
             return;
         }
-        connectButton.setEnabled(false);
-        disconnectButton.setEnabled(true);
     }
 
     private final Runnable reconnectRunnable = new Runnable() {
@@ -479,7 +346,8 @@ public class MainActivity extends Activity {
         handler.postDelayed(reconnectRunnable, 3000);
     }
 
-    private void disconnect() {
+    @Override
+    public void disconnect() {
         userDisconnected = true;
         pendingDevice = null;
         BleLink.setWriter(null);
@@ -493,9 +361,30 @@ public class MainActivity extends Activity {
             }
             gatt = null;
         }
-        connectButton.setEnabled(true);
-        disconnectButton.setEnabled(false);
         setStatus("Disconnected");
+    }
+
+    @Override
+    public void connect() {
+        startScan();
+    }
+
+    @Override
+    public void clearLog() {
+        DashCompose.clearRaw();
+        writeLogLine("--- log cleared ---");
+    }
+
+    @Override
+    public void mark() {
+        String stamp = new SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).format(new Date());
+        appendRaw("MARK " + stamp);
+        toast("Marked " + stamp);
+    }
+
+    @Override
+    public void openNotificationAccess() {
+        startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
     }
 
     private final BroadcastReceiver bondReceiver = new BroadcastReceiver() {
@@ -618,41 +507,19 @@ public class MainActivity extends Activity {
             setLink("awake - last frame " + time);
             appendRaw(hex + (frame != null ? "  -> " + frame.summary() : "  (not a TVS frame)"));
             if (frame != null) {
-                apply(frame);
+                DashCompose.applyFrame(frame);
+                if (frame.dataId == IqubeFrame.DATA_SPEED) {
+                    RideSnapshot ride = rideMachine.onFrame(
+                            frame.speed, frame.odometer, frame.mode, frame.ignitionOn,
+                            System.currentTimeMillis());
+                    DashCompose.applyRide(ride);
+                }
             }
         });
     }
 
     private void setLink(String text) {
-        if (linkView != null) linkView.setText("Link: " + text);
-    }
-
-    private void apply(IqubeFrame f) {
-        switch (f.dataId) {
-            case IqubeFrame.DATA_SPEED:
-                speedView.setText("Speed: " + f.speed + " km/h");
-                odoView.setText(String.format(Locale.ROOT, "Odometer: %.1f km", f.odometer));
-                modeView.setText("Mode: " + f.mode);
-                ignitionView.setText("IG (cluster): " + (f.ignitionOn ? "ON" : "OFF"));
-                tripView.setText(String.format(Locale.ROOT, "Trip: %.1f km (mode %d)", f.trip, f.tripMode));
-                break;
-            case IqubeFrame.DATA_BATTERY:
-                batteryView.setText("Battery: " + f.battery + "%");
-                rangeView.setText(String.format(Locale.ROOT, "Range: %.1f km", f.range));
-                break;
-            case IqubeFrame.DATA_TRIP:
-                tripView.setText(String.format(Locale.ROOT, "Trip: A %.1f km / B %.1f km", f.tripA, f.tripB));
-                break;
-            case IqubeFrame.DATA_EXTRA:
-                lockView.setText("b11 (lock?): " + f.lockState);
-                trunkView.setText("b12 (trunk?): " + f.trunkState);
-                break;
-            case IqubeFrame.DATA_SKU:
-                modeView.setText("SKU: " + f.sku + " rev " + f.partRevision);
-                break;
-            default:
-                break;
-        }
+        DashCompose.setLink(text);
     }
 
     private void startStatusLoop() {
@@ -691,8 +558,10 @@ public class MainActivity extends Activity {
         writeToScooter(packet, "phone status");
     }
 
-    private void sendRiderName() {
-        String name = riderNameInput.getText().toString().trim();
+    @Override
+    public void sendRiderName(String name) {
+        if (name == null) return;
+        name = name.trim();
         if (name.isEmpty()) {
             toast("Enter a rider name");
             return;
@@ -763,18 +632,7 @@ public class MainActivity extends Activity {
 
     private void appendRaw(String line) {
         writeLogLine(line);
-        rawLog.append(line).append('\n');
-        String[] lines = rawLog.toString().split("\n");
-        if (lines.length > 300) {
-            rawLog.setLength(0);
-            for (int i = lines.length - 300; i < lines.length; i++) {
-                rawLog.append(lines[i]).append('\n');
-            }
-        }
-        logView.setText(rawLog.toString());
-        if (logScroll != null) {
-            logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
-        }
+        DashCompose.addRaw(line);
     }
 
     @Override

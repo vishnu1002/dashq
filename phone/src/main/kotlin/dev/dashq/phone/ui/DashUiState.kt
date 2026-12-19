@@ -1,0 +1,30 @@
+package dev.dashq.phone.ui
+
+/** Immutable snapshot rendered by the Compose dashboard. */
+data class DashUiState(
+    val link: String = "Idle",
+    val speed: Int = -1,
+    val battery: Int = -1,
+    val range: Double = -1.0,
+    val odometer: Double = -1.0,
+    val trip: String = "--",
+    val mode: String = "--",
+    val ignition: Boolean? = null,
+    val lock: Int = -1,
+    val trunk: Int = -1,
+    val rideKm: Double = 0.0,
+    val rideSeconds: Long = 0,
+    val rideAverage: Double = 0.0,
+    val rideTop: Int = 0,
+    val rawLines: List<String> = emptyList(),
+)
+
+/** Callbacks from the Compose UI into the BLE activity. */
+interface DashActions {
+    fun connect()
+    fun disconnect()
+    fun clearLog()
+    fun mark()
+    fun sendRiderName(name: String)
+    fun openNotificationAccess()
+}

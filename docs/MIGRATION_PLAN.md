@@ -61,12 +61,12 @@ Status values: `Not started` / `In progress` / `Done` / `Blocked`.
 | ID | Task | Depends on | Status |
 | --- | --- | --- | --- |
 | P0-1 | Enable Kotlin via AGP 9 built-in Kotlin (no standalone Kotlin plugin) | - | Done |
-| P0-2 | Add Compose BOM, Material3 (Expressive), activity-compose, lifecycle-runtime-compose | P0-1 | Not started |
-| P0-3 | Set `android.useAndroidX=true`, enable `buildFeatures.compose` | P0-1 | Not started |
-| P0-4 | Create `ui/theme` with M3 Expressive color roles, type scale, shapes, motion scheme | P0-2 | Not started |
-| P0-5 | Enable dynamic color on Android 12+ with fallback palette | P0-4 | Not started |
-| P0-6 | Static dashboard preview (hard-coded values) | P0-4 | Not started |
-| P0-7 | Build, install and verify on the A142 | P0-6 | Not started |
+| P0-2 | Add Compose BOM, Material3 (Expressive), activity-compose, lifecycle-runtime-compose | P0-1 | Done |
+| P0-3 | Set `android.useAndroidX=true`, enable `buildFeatures.compose` | P0-1 | Done |
+| P0-4 | Create `ui/theme` with M3 Expressive color roles, type scale, shapes, motion scheme | P0-2 | Done |
+| P0-5 | Enable dynamic color on Android 12+ with fallback palette | P0-4 | Done |
+| P0-6 | Compose dashboard shell (speed hero, stat cards, controls, raw log) | P0-4 | Done |
+| P0-7 | Build, install and verify on the A142 | P0-6 | Done |
 
 Exit criteria: the app launches a Compose screen with the Expressive theme; the
 existing Java BLE code is still present and untouched.
@@ -102,7 +102,7 @@ Exit criteria: data and logging survive backgrounding and ignition cycles.
 | --- | --- | --- | --- |
 | P3-1 | Port `IqubeFrame` to Kotlin, port its tests first | P0-1 | Done |
 | P3-2 | Port `NavText` and `NavigationPacket` with tests | P3-1 | Done |
-| P3-3 | Add `RideStateMachine` (start/pause/resume/end) with JVM tests | P3-1 | Not started |
+| P3-3 | Add `RideStateMachine` (start/pause/resume/end) with JVM tests | P3-1 | Done |
 | P3-4 | Define `BleTransport` interface and a fake implementation | P3-1 | Not started |
 | P3-5 | Port `GattClient` to Kotlin behind `BleTransport`, test with the fake | P3-4 | Not started |
 | P3-6 | Remove the replaced Java classes | P3-2, P3-5 | Not started |
@@ -113,7 +113,7 @@ Exit criteria: no Java duplicates, all tests green, identical behavior.
 
 | ID | Task | Depends on | Status |
 | --- | --- | --- | --- |
-| P4-1 | Dashboard screen (speed hero, battery/range, trip/mode, link chip) | P1-4 | Not started |
+| P4-1 | Dashboard screen (speed hero, battery/range, trip/mode, link chip) | P1-4 | Done |
 | P4-2 | Raw log screen (monospace, clear/mark) | P4-1 | Not started |
 | P4-3 | Settings screen (rider name, overspeed threshold, service interval) | P4-1 | Not started |
 | P4-4 | History screen (after the ride recorder exists) | P4-1 | Not started |
@@ -200,15 +200,15 @@ immutable state, `derivedStateOf` where useful, R8 with the Compose defaults.
 
 ## 7. Progress
 
-Tasks: 3 done of 46 total.
+Tasks: 11 done of 46 total.
 
 | Phase | Tasks | Done | Status |
 | --- | --- | --- | --- |
-| P0 Bootstrap | 7 | 1 | In progress |
+| P0 Bootstrap | 7 | 7 | Done |
 | P1 State bridge | 5 | 0 | Not started |
 | P2 Foreground service | 6 | 0 | Not started |
-| P3 Core to Kotlin | 6 | 2 | In progress |
-| P4 UI migration | 6 | 0 | Not started |
+| P3 Core to Kotlin | 6 | 3 | In progress |
+| P4 UI migration | 6 | 1 | In progress |
 | P5 Features | 11 | 0 | Not started |
 | P6 Polish/release | 5 | 0 | Not started |
 
