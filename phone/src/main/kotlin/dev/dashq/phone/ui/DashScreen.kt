@@ -49,8 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -160,14 +159,14 @@ private fun NavPillItem(icon: String, label: String, selected: Boolean, onClick:
     val background = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
     val foreground = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
     else MaterialTheme.colorScheme.onSurfaceVariant
-    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .clickable {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                Haptics.tick(context)
                 onClick()
             }
             .background(background)
@@ -179,12 +178,12 @@ private fun NavPillItem(icon: String, label: String, selected: Boolean, onClick:
     }
 }
 
-/** Light haptic tick for custom tap handlers. */
+/** Short vibration for custom tap handlers. */
 @Composable
 private fun rememberTap(): (() -> Unit) -> Unit {
-    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
     return { action ->
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        Haptics.tick(context)
         action()
     }
 }
@@ -447,6 +446,7 @@ private fun serviceText(remainingKm: Int): String = when {
 
 @Composable
 private fun SettingsContent(state: DashUiState, actions: DashActions) {
+    val tap = rememberTap()
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -459,7 +459,7 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
                 title = "Debug logs",
                 subtitle = "Show the BLE log console at the bottom of this page",
                 checked = state.debugLogs,
-                onCheckedChange = actions::setDebugLogs,
+                onCheckedChange = { tap { actions.setDebugLogs(it) } },
             )
         }
 
@@ -479,7 +479,7 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = { actions.setOverspeedLimit(overspeedText.toIntOrNull() ?: 0) }) {
+                Button(onClick = { tap { actions.setOverspeedLimit(overspeedText.toIntOrNull() ?: 0) } }) {
                     Text("Save")
                 }
             }
@@ -501,11 +501,14 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = { intervalText.toIntOrNull()?.let(actions::setServiceInterval) }) {
+                Button(onClick = { tap { intervalText.toIntOrNull()?.let(actions::setServiceInterval) } }) {
                     Text("Save")
                 }
             }
-            OutlinedButton(onClick = actions::resetService, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { tap { actions.resetService() } },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text("Reset service")
             }
             Text(
@@ -516,7 +519,10 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
         }
 
         SettingsSection("Permissions") {
-            OutlinedButton(onClick = actions::openNotificationAccess, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { tap { actions.openNotificationAccess() } },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text("Notification access")
             }
             Text(
@@ -535,14 +541,14 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
             var showDemoDialog by remember { mutableStateOf(false) }
             if (state.demoActive) {
                 OutlinedButton(
-                    onClick = { actions.setDemoActive(false) },
+                    onClick = { tap { actions.setDemoActive(false) } },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Stop demo")
                 }
             } else {
                 Button(
-                    onClick = { showDemoDialog = true },
+                    onClick = { tap { showDemoDialog = true } },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Demo")
@@ -557,14 +563,16 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
                     },
                     confirmButton = {
                         TextButton(onClick = {
-                            showDemoDialog = false
-                            actions.setDemoActive(true)
+                            tap {
+                                showDemoDialog = false
+                                actions.setDemoActive(true)
+                            }
                         }) {
                             Text("Start")
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showDemoDialog = false }) {
+                        TextButton(onClick = { tap { showDemoDialog = false } }) {
                             Text("Cancel")
                         }
                     },
@@ -575,8 +583,8 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
         if (state.debugLogs) {
             SettingsSection("Log console") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = actions::mark) { Text("Mark") }
-                    OutlinedButton(onClick = actions::clearLog) { Text("Clear") }
+                    Button(onClick = { tap { actions.mark() } }) { Text("Mark") }
+                    OutlinedButton(onClick = { tap { actions.clearLog() } }) { Text("Clear") }
                 }
                 RawLog(state.rawLines)
             }
