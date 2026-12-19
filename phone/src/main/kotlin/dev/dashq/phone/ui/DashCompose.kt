@@ -21,6 +21,7 @@ object DashCompose {
     private const val MAX_RAW_LINES = 200
 
     private var state by mutableStateOf(DashUiState())
+    private var preDemoState: DashUiState? = null
 
     @JvmStatic
     fun setContent(activity: ComponentActivity, actions: DashActions) {
@@ -39,10 +40,13 @@ object DashCompose {
 
     @JvmStatic
     fun setDemoActive(active: Boolean) {
-        state = if (active) {
-            state.copy(demoActive = true, link = "Demo running")
+        if (active) {
+            if (!state.demoActive) preDemoState = state
+            state = state.copy(demoActive = true, link = "Demo running")
         } else {
-            state.copy(demoActive = false, link = "Demo stopped")
+            val previous = preDemoState
+            preDemoState = null
+            state = (previous ?: state).copy(demoActive = false, link = "Demo stopped")
         }
     }
 
