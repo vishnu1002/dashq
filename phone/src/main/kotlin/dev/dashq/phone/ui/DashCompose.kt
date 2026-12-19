@@ -9,6 +9,7 @@ import dev.dashq.phone.IqubeFrame
 import dev.dashq.phone.core.RideSnapshot
 import dev.dashq.phone.data.RideRecord
 import java.util.Locale
+import kotlin.math.sin
 
 /**
  * Bridge between the Java BLE activity and the Compose UI.
@@ -32,11 +33,52 @@ object DashCompose {
 
     @JvmStatic
     fun setLink(text: String) {
+        if (state.demoActive) return
         state = state.copy(link = text)
     }
 
     @JvmStatic
+    fun setDemoActive(active: Boolean) {
+        state = if (active) {
+            state.copy(demoActive = true, link = "Demo running")
+        } else {
+            state.copy(demoActive = false, link = "Demo stopped")
+        }
+    }
+
+    /**
+     * One animation step for the demo. Produces plausible, moving values so the
+     * dashboard and speedometer can be seen working without the scooter.
+     */
+    @JvmStatic
+    fun stepDemo(tick: Int) {
+        if (!state.demoActive) return
+        val phase = tick * 0.12
+        val speed = (((sin(phase) + 1.0) / 2.0) * 64).toInt()
+        val battery = (72 + (sin(phase / 4.0) * 6)).toInt()
+        val range = battery * 1.05
+        val odometer = 18240.0 + tick * 0.02
+        val rideSeconds = tick / 4L
+        val rideKm = tick * 0.015
+
+        state = state.copy(
+            speed = speed,
+            battery = battery,
+            range = range,
+            odometer = odometer,
+            trip = String.format(Locale.ROOT, "%.1f km (mode %d)", rideKm, (tick / 40) % 2),
+            mode = if ((tick / 25) % 2 == 0) "ECO" else "POWER",
+            ignition = true,
+            rideKm = rideKm,
+            rideSeconds = rideSeconds,
+            rideAverage = 24.0 + sin(phase / 2.0) * 3,
+            rideTop = maxOf(state.rideTop, speed),
+        )
+    }
+
+    @JvmStatic
     fun applyFrame(frame: IqubeFrame) {
+        if (state.demoActive) return
         val current = state
         state = when (frame.dataId) {
             IqubeFrame.DATA_SPEED -> current.copy(
@@ -69,6 +111,7 @@ object DashCompose {
 
     @JvmStatic
     fun applyRide(ride: RideSnapshot) {
+        if (state.demoActive) return
         state = state.copy(
             rideKm = ride.distanceKm,
             rideSeconds = ride.movingSeconds,

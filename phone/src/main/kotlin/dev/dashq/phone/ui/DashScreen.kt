@@ -24,8 +24,10 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.dashq.phone.data.RideRecord
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -67,6 +70,16 @@ private const val TAB_SETTINGS = 2
 @Composable
 fun DashScreen(state: DashUiState, actions: DashActions) {
     var tab by rememberSaveable { mutableStateOf(TAB_DASHBOARD) }
+
+    LaunchedEffect(state.demoActive) {
+        if (state.demoActive) {
+            var tick = 0
+            while (true) {
+                DashCompose.stepDemo(tick++)
+                delay(150)
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -308,6 +321,14 @@ private fun SpeedHero(speed: Int, battery: Int) {
                     fontWeight = FontWeight.Bold,
                 )
                 Text("km/h", style = MaterialTheme.typography.labelLarge)
+                if (speed >= 0) {
+                    LinearWavyProgressIndicator(
+                        progress = { (speed / 80f).coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp),
+                    )
+                }
             }
             BatteryDial(battery)
         }
@@ -485,6 +506,52 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+
+        SettingsSection("Demo") {
+            Text(
+                "Fills the dashboard with animated speed, battery and ride values to preview the UI. Nothing is sent to the scooter.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            var showDemoDialog by remember { mutableStateOf(false) }
+            if (state.demoActive) {
+                OutlinedButton(
+                    onClick = { actions.setDemoActive(false) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Stop demo")
+                }
+            } else {
+                Button(
+                    onClick = { showDemoDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Demo")
+                }
+            }
+            if (showDemoDialog) {
+                AlertDialog(
+                    onDismissRequest = { showDemoDialog = false },
+                    title = { Text("Start demo?") },
+                    text = {
+                        Text("The dashboard will show simulated values. No data is written to the scooter.")
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showDemoDialog = false
+                            actions.setDemoActive(true)
+                        }) {
+                            Text("Start")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDemoDialog = false }) {
+                            Text("Cancel")
+                        }
+                    },
+                )
+            }
         }
 
         if (state.debugLogs) {

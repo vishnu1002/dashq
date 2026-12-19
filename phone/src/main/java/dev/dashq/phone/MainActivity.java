@@ -494,6 +494,11 @@ public class MainActivity extends ComponentActivity implements DashActions {
         event("Service reset at " + serviceOdo + " km");
     }
 
+    @Override
+    public void setDemoActive(boolean active) {
+        DashCompose.setDemoActive(active);
+    }
+
     private final BroadcastReceiver bondReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {

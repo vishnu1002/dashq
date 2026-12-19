@@ -17,6 +17,7 @@ data class DashUiState(
     val rideAverage: Double = 0.0,
     val rideTop: Int = 0,
     val debugLogs: Boolean = false,
+    val demoActive: Boolean = false,
     val rides: List<RideRecord> = emptyList(),
     val clusterName: String = "--",
     val clusterSku: String = "--",
@@ -41,4 +42,5 @@ interface DashActions {
     fun setOverspeedLimit(kmh: Int)
     fun setServiceInterval(km: Int)
     fun resetService()
+    fun setDemoActive(active: Boolean)
 }
