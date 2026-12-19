@@ -74,62 +74,73 @@ Run with `.\gradlew.bat :phone:testDebugUnitTest`.
 
 ---
 
-## 3. Research-backed feature backlog
+## 3. Active implementation list
 
-Ranked by value vs risk. "Evidence" refers to the audit of the TVS app.
+Ranked easy → medium. Excludes #18 (SMS sender), #23 (mobile number/DOB) and all
+conditional items, per project decision on 2026-12-19. Numbers keep the original
+research ids.
 
-### Tier 1 - safe, high value (all from cluster data)
+### Easy
 
-| # | Feature | Data | Effort |
-| --- | --- | --- | --- |
-| 1 | Ride recorder + history (start/end, distance, duration, moving time, top/avg speed, battery start/end, DTE, trip A/B, ECO/POWER, 0-30/0-60, CO2) | `0x10`, `0x13`, `0x19` | Medium |
-| 2 | Correct metrics: moving-time average speed, top speed, stopped time (TVS uses a naive sample mean) | `0x10` | Easy |
-| 3 | Clean 0-30 / 0-60 stopwatch with best-ever (TVS's implementation has timing bugs) | `0x10` | Easy |
-| 4 | ECO / POWER distance + time split, per-mode top speed | `0x10` | Easy |
-| 5 | Range / efficiency analytics: km per %, projected full-charge range, DTE vs computed | `0x10`, `0x13` | Easy |
-| 6 | Trip A/B tracking + reset detection | `0x19` | Easy |
-| 7 | Ignition-aware ride segmentation: auto start, 15-minute pause/resume, auto end | `0x10 [12]` | Medium |
-| 8 | Live ride snapshot stream for UI/notification | all | Easy |
-| 9 | CSV/JSON export + replay of captured frames | local | Easy/Medium |
-| 10 | Lifetime stats + period filters | local | Medium |
-| 11 | Overspeed alert (threshold + notification) | `0x10` | Easy |
-| 12 | Local service reminder (odometer/date interval) | `0x10` + settings | Easy |
-| 13 | Cluster identity card (SKU, part revision, firmware, name, old/new protocol) | `0x6D`, `0x9D`, `0x7D` | Easy |
-| 14 | Foreground BLE service (keeps the link and recording alive) | connection | Medium (enabler) |
-| 15 | Widget / Quick Settings tile | last frames | Medium |
-| 16 | Local geofence alerts (opt-in location permission) | phone GPS | Medium |
-| 17 | Crash/fall detection with local notification or dialer (no server) | accelerometer + `0x10` | Medium |
+| Rank | # | Feature | What it does | Depends on |
+| --- | --- | --- | --- | --- |
+| E1 | 13 | Cluster identity card | Show SKU, part revision, firmware, device name, old/new protocol | nothing |
+| E2 | 11 | Overspeed alert | Notification when speed passes a configurable threshold | speed frame |
+| E3 | 12 | Service reminder | "Service due in X km / Y days" from odometer + interval | odometer |
+| E4 | 6 | Trip A/B display + reset detection | Show trip values, detect a reset | `0x19` |
+| E5 | 2 | Correct metrics | Moving-time average speed, top speed, stopped time | ride state |
+| E6 | 3 | 0-30 / 0-60 stopwatch | Clean acceleration timers with best-ever | speed frame |
+| E7 | 4 | ECO/POWER split | Distance and time per mode, per-mode top speed | mode + odometer |
+| E8 | 5 | Range / efficiency analytics | km per %, projected full range, DTE comparison | battery + odometer |
+| E9 | 8 | Live ride snapshot | One model feeding UI, notification and widget | all frames |
+| E10 | 9 | CSV/JSON export | Export rides and raw captures | ride records |
+| E11 | 19 | Parking location text | Send the parked address to the cluster (`5B 5C`) | location permission |
+| E12 | 21 | Custom text / destination reached | Short text lines to the cluster (`5B 4C`, `5B 63`) | cluster write |
 
-### Tier 2 - cluster writes, low to medium risk
+### Medium
 
-| # | Feature | Packet | Effort / risk |
-| --- | --- | --- | --- |
-| 18 | SMS sender on cluster | `5B 53` | Easy / low |
-| 19 | Parking location text | `5B 5C` | Easy / low (location permission) |
-| 20 | Climate / weather text | `5B 5D` | Easy-medium / low |
-| 21 | Custom text line 1/2 and destination-reached text | `5B 4C`, `5B 63`, `5B 4C 00 00` | Easy-medium / low |
-| 22 | Trip reset / trip select | `5A F1` | Medium / medium (changes your trip data) |
-| 23 | Mobile number / DOB (not wired for iQube, unknown effect) | `5B 81`, `5B 80` | Easy to send / unknown |
+| Rank | # | Feature | What it does | Depends on |
+| --- | --- | --- | --- | --- |
+| M1 | 14 | Foreground BLE service | Keeps BLE, heartbeat and recording alive in the background | connection layer |
+| M2 | 1 | Ride recorder + history | Per-ride record with all metrics | E5-E9 |
+| M3 | 7 | Ignition-aware segmentation | Auto start/pause/resume/end, 15-minute rule | ride recorder |
+| M4 | 10 | Lifetime stats | Totals, bests, per-month filters | ride history |
+| M5 | 15 | Widget / Quick Settings tile | Battery and range at a glance | E9 |
+| M6 | 16 | Local geofence alerts | Enter/exit alerts from phone GPS | location permission |
+| M7 | 17 | Crash / fall detection | Impact detection, countdown, local notify or dialer | accelerometer |
+| M8 | 20 | Climate/weather text | Short weather text to cluster (`5B 5D`) | weather source |
+| M9 | 22 | Trip reset / select | Reset or switch Trip A/B from the app (`5A F1`) | cluster write, medium risk |
 
-### Tier 3 - risky or uncertain
+### Recommended build order
 
-| # | Feature | Packet / channel | Effort / risk |
-| --- | --- | --- | --- |
-| 24 | Digital docs transfer (slots 1,2,3,17,18) | `5A 53` / `5A 55` | Medium-hard / high |
-| 25 | Wallpaper (slot 6) | `5A 53` / `5A 55` | Medium-hard / high |
-| 26 | Follow-me headlamp timer | `5B 73` id 18 | Medium-hard / medium-high |
-| 27 | Idle start-stop timer | `5B 73` id 9 | Medium-hard / high |
-| 28 | Music metadata/state (packets accepted, display not) | `5B 60-65` | Medium / low payoff |
-| 29 | TSL / indicators | `5A F1` | Hard / high |
-| 30 | Wear OS companion | Wear Data Layer | Hard |
-| 31 | HUD output | proprietary SDK | Hard |
+```
+Phase 1 (quick wins):    E1 -> E2 -> E3 -> E4
+Phase 2 (enabler):       M1 foreground service
+Phase 3 (core recorder): E9 -> E5 -> E6 -> E7 -> E8 -> M2 -> M3 -> E10 -> M4
+Phase 4 (extras):        M5 -> M6 -> M7 -> E11 -> E12 -> M8 -> M9
+```
 
-### Explicitly not worth doing
+### Removed from the active list
 
-- **Vehicle mode** - `sendVehicleMode` is a no-op in the iQube/Ntorq provider.
-- **News / cricket / football** - internet-dependent.
-- **Social-media notifications** - `5B 9C`, possible but low value.
-- **DND / mute forwarding** - only the U388 path sends it.
+- #18 SMS sender (not wanted)
+- #23 Mobile number / DOB (not wanted)
+- All conditional items below (not wanted)
+
+### Conditional (documented only, not planned)
+
+| Feature | Channel | Why it stays conditional |
+| --- | --- | --- |
+| Digital docs transfer | `5A 53` / `5A 55` | Complex ACK/resume protocol; can leave a stuck doc screen |
+| Wallpaper (slot 6) | `5A 53` / `5A 55` | Same channel, larger image |
+| Follow-me headlamp timer | `5B 73` id 18 | Changes vehicle behavior, battery drain |
+| Idle start-stop timer | `5B 73` id 9 | Changes vehicle behavior |
+| Music metadata | `5B 60-65` | Packets accepted but no cluster display in tests |
+| TSL / indicators | `5A F1` | Safety-critical, hard-coded for another bike |
+| Wear OS companion | Wear Data Layer | Extra module |
+| HUD output | proprietary SDK | Extra hardware |
+
+Also not pursued: **vehicle mode** (no-op), **news/cricket/football** (internet),
+**social-media notifications** (`5B 9C`, low value), **DND/mute forwarding** (U388-only).
 
 ---
 
