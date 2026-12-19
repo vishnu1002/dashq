@@ -90,14 +90,17 @@ public class MainActivity extends ComponentActivity implements DashActions {
     private static final int REQ_PERMS = 10;
     private static final int REQ_NOTIFY = 11;
     private static final long RECONNECT_DELAY_MS = 3000;
-    private static final String PREFS = "dashq";
-    private static final String PREF_DEBUG_LOGS = "debug_logs";
+    public static final String PREFS = "dashq";
+    public static final String PREF_DEBUG_LOGS = "debug_logs";
+    public static final String PREF_CONNECTED = "ble_connected";
+    public static final String EXTRA_CONNECT = "connect";
     private static final String PREF_OVERSPEED = "overspeed_kmh";
     private static final String PREF_SERVICE_INTERVAL = "service_interval_km";
     private static final String PREF_SERVICE_ODO = "service_odo";
     private static final String ALERT_CHANNEL = "dashq_alerts";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private static MainActivity current;
     private final RideStateMachine rideMachine = new RideStateMachine();
     private final ArrayDeque<WriteRequest> writeQueue = new ArrayDeque<>();
     private final ExecutorService logExecutor = Executors.newSingleThreadExecutor();
@@ -132,6 +135,7 @@ public class MainActivity extends ComponentActivity implements DashActions {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        current = this;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         initLogFile();
         buildUi();
@@ -148,6 +152,23 @@ public class MainActivity extends ComponentActivity implements DashActions {
 
         rideStore = new RideHistoryStore(new File(getFilesDir(), "rides.tsv"));
         DashCompose.setRides(rideStore.load());
+
+        if (getIntent().getBooleanExtra(EXTRA_CONNECT, false)) {
+            handler.post(this::startScan);
+        }
+    }
+
+    public static MainActivity getCurrent() {
+        return current;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra(EXTRA_CONNECT, false)) {
+            startScan();
+        }
     }
 
     private void initLogFile() {
@@ -416,6 +437,8 @@ public class MainActivity extends ComponentActivity implements DashActions {
         userDisconnected = true;
         finalizeRide();
         pendingDevice = null;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean(PREF_CONNECTED, false).apply();
         BleLink.setWriter(null);
         stopStatusLoop();
         handler.removeCallbacks(reconnectRunnable);
@@ -547,6 +570,8 @@ public class MainActivity extends ComponentActivity implements DashActions {
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 setStatus("Disconnected (status " + status + ")");
                 setLink("disconnected");
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putBoolean(PREF_CONNECTED, false).apply();
                 stopStatusLoop();
                 if (g == gatt) {
                     writeQueue.clear();
@@ -595,6 +620,8 @@ public class MainActivity extends ComponentActivity implements DashActions {
             if (CCC_UUID.equals(descriptor.getUuid())) {
                 setStatus("Connected - waiting for data");
                 setLink("ready");
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putBoolean(PREF_CONNECTED, true).apply();
                 BleLink.setWriter(MainActivity.this::writeToScooter);
                 startStatusLoop();
             }
@@ -901,6 +928,7 @@ public class MainActivity extends ComponentActivity implements DashActions {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (current == this) current = null;
         userDisconnected = true;
         finalizeRide();
         BleLink.setWriter(null);
