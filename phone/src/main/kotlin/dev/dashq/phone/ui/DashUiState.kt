@@ -12,8 +12,6 @@ data class DashUiState(
     val trip: String = "--",
     val mode: String = "--",
     val ignition: Boolean? = null,
-    val lock: Int = -1,
-    val trunk: Int = -1,
     val rideKm: Double = 0.0,
     val rideSeconds: Long = 0,
     val rideAverage: Double = 0.0,

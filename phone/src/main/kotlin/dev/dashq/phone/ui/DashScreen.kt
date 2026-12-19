@@ -195,8 +195,6 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
             Modifier.fillMaxWidth(),
         )
 
-        AuxBytesCard(lock = state.lock, trunk = state.trunk)
-
         RideCard(
             km = state.rideKm,
             seconds = state.rideSeconds,
@@ -289,27 +287,6 @@ private fun ConnectionCard(state: DashUiState, actions: DashActions) {
                     Text("Disconnect")
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun AuxBytesCard(lock: Int, trunk: Int) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("Aux bytes", style = MaterialTheme.typography.labelMedium)
-            Text(
-                "b11 ${if (lock >= 0) lock else "--"} · b12 ${if (trunk >= 0) trunk else "--"}",
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Text(
-                "Raw bytes 11/12 of the 0x11 frame. TVS labels them lock/trunk, but they never changed on the iQube.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

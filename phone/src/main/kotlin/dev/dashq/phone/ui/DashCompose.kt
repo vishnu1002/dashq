@@ -53,10 +53,6 @@ object DashCompose {
             IqubeFrame.DATA_TRIP -> current.copy(
                 trip = String.format(Locale.ROOT, "A %.1f / B %.1f km", frame.tripA, frame.tripB),
             )
-            IqubeFrame.DATA_EXTRA -> current.copy(
-                lock = frame.lockState,
-                trunk = frame.trunkState,
-            )
             IqubeFrame.DATA_SKU -> current.copy(
                 clusterSku = frame.sku,
                 clusterRevision = frame.partRevision,
