@@ -1,5 +1,7 @@
 package dev.dashq.phone.ui
 
+import dev.dashq.phone.data.RideRecord
+
 /** Immutable snapshot rendered by the Compose dashboard. */
 data class DashUiState(
     val link: String = "Idle",
@@ -16,6 +18,8 @@ data class DashUiState(
     val rideSeconds: Long = 0,
     val rideAverage: Double = 0.0,
     val rideTop: Int = 0,
+    val debugLogs: Boolean = false,
+    val rides: List<RideRecord> = emptyList(),
     val rawLines: List<String> = emptyList(),
 )
 
@@ -27,4 +31,5 @@ interface DashActions {
     fun mark()
     fun sendRiderName(name: String)
     fun openNotificationAccess()
+    fun setDebugLogs(enabled: Boolean)
 }

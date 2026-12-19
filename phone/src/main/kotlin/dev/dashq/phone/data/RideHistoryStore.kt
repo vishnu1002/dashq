@@ -1,0 +1,27 @@
+package dev.dashq.phone.data
+
+import java.io.File
+
+/**
+ * Append-only TSV ride history.
+ *
+ * Pure JVM (java.io.File only) so it can be unit tested without a device.
+ */
+class RideHistoryStore(private val file: File) {
+
+    fun load(): List<RideRecord> {
+        if (!file.exists()) return emptyList()
+        return file.readLines()
+            .mapNotNull { RideRecord.fromLine(it) }
+            .sortedBy { it.startedAt }
+    }
+
+    fun append(record: RideRecord) {
+        file.parentFile?.mkdirs()
+        file.appendText(record.toLine() + "\n")
+    }
+
+    fun clear() {
+        file.delete()
+    }
+}

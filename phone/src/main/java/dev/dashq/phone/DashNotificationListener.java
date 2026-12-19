@@ -29,8 +29,7 @@ public class DashNotificationListener extends NotificationListenerService {
 
     private String callKey;
     private Runnable callRepeat;
-    private byte[] lastCallName;
-    private byte[] lastCallNumber;
+    private byte[] lastCallInfo;
 
     private String navKey;
     private Runnable navRepeat;
@@ -71,8 +70,9 @@ public class DashNotificationListener extends NotificationListenerService {
         String number = string(extras.getCharSequence(Notification.EXTRA_TEXT));
         if (TextUtils.isEmpty(name) && TextUtils.isEmpty(number)) return;
 
-        lastCallName = TextUtils.isEmpty(name) ? null : contactPacket(name, (byte) 2);
-        lastCallNumber = TextUtils.isEmpty(number) ? null : contactPacket(number, (byte) 1);
+        // TVS sends one 5B 43 packet with no category byte, every 500 ms.
+        String info = TextUtils.isEmpty(name) ? number : name;
+        lastCallInfo = iqubeCallerPacket(info);
         callKey = sbn.getKey();
         startCallRepeat();
     }
@@ -82,9 +82,8 @@ public class DashNotificationListener extends NotificationListenerService {
         callRepeat = new Runnable() {
             @Override
             public void run() {
-                if (lastCallName != null) BleLink.write(lastCallName, "caller name");
-                if (lastCallNumber != null) BleLink.write(lastCallNumber, "caller number");
-                handler.postDelayed(this, 2000);
+                if (lastCallInfo != null) BleLink.write(lastCallInfo, "caller info");
+                handler.postDelayed(this, 500);
             }
         };
         handler.post(callRepeat);
@@ -96,8 +95,7 @@ public class DashNotificationListener extends NotificationListenerService {
             callRepeat = null;
         }
         callKey = null;
-        lastCallName = null;
-        lastCallNumber = null;
+        lastCallInfo = null;
     }
 
     // ------------------------------------------------------------------ nav
@@ -193,15 +191,14 @@ public class DashNotificationListener extends NotificationListenerService {
         return text.isEmpty() ? title : text;
     }
 
-    /** 5B 43 <category> <utf8 text> padding FF */
-    private static byte[] contactPacket(String text, byte category) {
+    /** 5B 43 <utf8 caller text> padding FF - the iQube caller packet, no category byte. */
+    private static byte[] iqubeCallerPacket(String text) {
         byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        if (bytes.length > 16) bytes = Arrays.copyOf(bytes, 16);
+        if (bytes.length > 17) bytes = Arrays.copyOf(bytes, 17);
         byte[] packet = new byte[20];
         packet[0] = 0x5B;
         packet[1] = DATA_ID_CALLER;
-        packet[2] = category;
-        System.arraycopy(bytes, 0, packet, 3, bytes.length);
+        System.arraycopy(bytes, 0, packet, 2, bytes.length);
         packet[19] = (byte) 0xFF;
         return packet;
     }

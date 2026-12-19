@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.dashq.phone.IqubeFrame
 import dev.dashq.phone.core.RideSnapshot
+import dev.dashq.phone.data.RideRecord
 import java.util.Locale
 
 /**
@@ -74,11 +75,22 @@ object DashCompose {
     }
 
     @JvmStatic
-    fun addRaw(line: String) {        state = state.copy(rawLines = (state.rawLines + line).takeLast(MAX_RAW_LINES))
+    fun addRaw(line: String) {
+        state = state.copy(rawLines = (state.rawLines + line).takeLast(MAX_RAW_LINES))
     }
 
     @JvmStatic
     fun clearRaw() {
         state = state.copy(rawLines = emptyList())
+    }
+
+    @JvmStatic
+    fun setDebugLogs(enabled: Boolean) {
+        state = state.copy(debugLogs = enabled)
+    }
+
+    @JvmStatic
+    fun setRides(rides: List<RideRecord>) {
+        state = state.copy(rides = rides)
     }
 }

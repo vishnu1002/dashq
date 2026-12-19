@@ -4,6 +4,8 @@ package dev.dashq.phone.core
 data class RideSnapshot(
     val active: Boolean = false,
     val paused: Boolean = false,
+    val startedAtMs: Long = 0,
+    val lastTimestampMs: Long = 0,
     val distanceKm: Double = 0.0,
     val movingSeconds: Long = 0,
     val elapsedSeconds: Long = 0,
@@ -170,6 +172,8 @@ class RideStateMachine(private val pauseTimeoutMs: Long = 15 * 60 * 1000L) {
         return RideSnapshot(
             active = phase != Phase.IDLE,
             paused = phase == Phase.PAUSED,
+            startedAtMs = rideStartedAtMs,
+            lastTimestampMs = lastTimestampMs,
             distanceKm = distanceKm,
             movingSeconds = movingMs / 1000,
             elapsedSeconds = elapsedSeconds,

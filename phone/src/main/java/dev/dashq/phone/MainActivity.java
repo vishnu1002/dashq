@@ -6,6 +6,8 @@ import dev.dashq.phone.ui.DashActions;
 import dev.dashq.phone.ui.DashCompose;
 import dev.dashq.phone.core.RideSnapshot;
 import dev.dashq.phone.core.RideStateMachine;
+import dev.dashq.phone.data.RideHistoryStore;
+import dev.dashq.phone.data.RideRecord;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -24,6 +26,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.os.BatteryManager;
@@ -78,9 +81,17 @@ public class MainActivity extends ComponentActivity implements DashActions {
 
     private static final int REQ_PERMS = 10;
     private static final long RECONNECT_DELAY_MS = 3000;
+    private static final String PREFS = "dashq";
+    private static final String PREF_DEBUG_LOGS = "debug_logs";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final RideStateMachine rideMachine = new RideStateMachine();
+
+    private RideHistoryStore rideStore;
+    private RideSnapshot lastRide;
+    private boolean wasRiding;
+    private int rideStartBattery = -1;
+    private int lastBatteryPct = -1;
 
     private BluetoothAdapter adapter;
     private BluetoothLeScanner scanner;
@@ -101,6 +112,12 @@ public class MainActivity extends ComponentActivity implements DashActions {
         initLogFile();
         buildUi();
         registerBondReceiver();
+
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        DashCompose.setDebugLogs(prefs.getBoolean(PREF_DEBUG_LOGS, false));
+
+        rideStore = new RideHistoryStore(new File(getFilesDir(), "rides.tsv"));
+        DashCompose.setRides(rideStore.load());
     }
 
     private void initLogFile() {
@@ -349,6 +366,7 @@ public class MainActivity extends ComponentActivity implements DashActions {
     @Override
     public void disconnect() {
         userDisconnected = true;
+        finalizeRide();
         pendingDevice = null;
         BleLink.setWriter(null);
         stopStatusLoop();
@@ -385,6 +403,13 @@ public class MainActivity extends ComponentActivity implements DashActions {
     @Override
     public void openNotificationAccess() {
         startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+    }
+
+    @Override
+    public void setDebugLogs(boolean enabled) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean(PREF_DEBUG_LOGS, enabled).apply();
+        DashCompose.setDebugLogs(enabled);
     }
 
     private final BroadcastReceiver bondReceiver = new BroadcastReceiver() {
@@ -508,11 +533,24 @@ public class MainActivity extends ComponentActivity implements DashActions {
             appendRaw(hex + (frame != null ? "  -> " + frame.summary() : "  (not a TVS frame)"));
             if (frame != null) {
                 DashCompose.applyFrame(frame);
+                if (frame.dataId == IqubeFrame.DATA_BATTERY) {
+                    lastBatteryPct = frame.battery;
+                }
                 if (frame.dataId == IqubeFrame.DATA_SPEED) {
                     RideSnapshot ride = rideMachine.onFrame(
                             frame.speed, frame.odometer, frame.mode, frame.ignitionOn,
                             System.currentTimeMillis());
                     DashCompose.applyRide(ride);
+                    if (!wasRiding && ride.getActive()) {
+                        rideStartBattery = lastBatteryPct;
+                    } else if (wasRiding && !ride.getActive()) {
+                        saveRide(ride);
+                        rideMachine.reset();
+                        DashCompose.applyRide(new RideSnapshot());
+                        rideStartBattery = -1;
+                    }
+                    lastRide = ride;
+                    wasRiding = ride.getActive();
                 }
             }
         });
@@ -630,6 +668,35 @@ public class MainActivity extends ComponentActivity implements DashActions {
         return packet;
     }
 
+    private void saveRide(RideSnapshot ride) {
+        if (ride.getDistanceKm() <= 0) return;
+        RideRecord record = new RideRecord(
+                ride.getStartedAtMs(),
+                ride.getLastTimestampMs(),
+                ride.getDistanceKm(),
+                ride.getMovingSeconds(),
+                ride.getAverageSpeedKmh(),
+                ride.getTopSpeedKmh(),
+                ride.getEcoKm(),
+                ride.getPowerKm(),
+                rideStartBattery,
+                lastBatteryPct);
+        rideStore.append(record);
+        DashCompose.setRides(rideStore.load());
+        appendRaw(String.format(Locale.ROOT, "RIDE saved %.2f km in %d s",
+                ride.getDistanceKm(), ride.getMovingSeconds()));
+    }
+
+    private void finalizeRide() {
+        if (!wasRiding || lastRide == null) return;
+        saveRide(lastRide);
+        rideMachine.reset();
+        wasRiding = false;
+        lastRide = null;
+        rideStartBattery = -1;
+        DashCompose.applyRide(new RideSnapshot());
+    }
+
     private void appendRaw(String line) {
         writeLogLine(line);
         DashCompose.addRaw(line);
@@ -639,6 +706,7 @@ public class MainActivity extends ComponentActivity implements DashActions {
     protected void onDestroy() {
         super.onDestroy();
         userDisconnected = true;
+        finalizeRide();
         BleLink.setWriter(null);
         stopStatusLoop();
         handler.removeCallbacks(reconnectRunnable);
