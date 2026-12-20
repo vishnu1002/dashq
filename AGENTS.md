@@ -41,6 +41,7 @@ adb install -r phone\build\outputs\apk\debug\phone-debug.apk
 
 - `docs/STATUS.md` = feature status/research; `docs/MIGRATION_PLAN.md` = Java-to-Compose plan; `docs/CODE_REVIEW.md` = known bugs/improvements.
 - `docs/reference-links.md` = Android/Compose reference URLs; `docs/android-skills.md` = installed Android agent skills (from android/skills, Apache 2.0).
+- `docs/testing.md` = test strategy and commands (unit, Compose/Robolectric UI, coverage, deferred screenshots).
 - Project skills live in `.opencode/skills/` (`dashq-ble`, `dashq-verify`, plus the installed Android ones); load them with the `skill` tool when relevant.
 - Trust source and Gradle files over docs when they disagree.
 
