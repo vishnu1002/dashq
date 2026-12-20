@@ -11,8 +11,11 @@ Use this skill at the end of any code change in dashq.
 
 1. Run the unit tests.
 2. Build.
-3. Install on the phone.
-4. Launch and check for crashes.
+3. For UI work, verify on the emulator (`emulator-5554`) and take a screenshot.
+4. Install on the user's phone.
+5. Launch and check for crashes.
+
+Once a change is verified, always install it on the phone - the emulator is for checking, the phone is where the user runs it.
 
 ```powershell
 . ..\..\env.ps1

@@ -20,6 +20,7 @@ adb install -r phone\build\outputs\apk\debug\phone-debug.apk
 - CI runs the same checks in `.github/workflows/checks.yml`.
 - Tests: JVM unit tests and Robolectric Compose UI tests under `src/test/java` / `src/test/kotlin`; no instrumented tests yet (see `docs/testing.md`).
 - Release builds use R8 + resource shrinking (`phone-release-unsigned.apk`, ~1.4 MB); sign before installing and smoke-test after dependency changes.
+- Once a change is verified (tests, and the emulator for UI), always install the debug APK on the user's phone before handing it back.
 
 ## Architecture
 

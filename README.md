@@ -38,6 +38,8 @@ For a release build (R8 + resource shrinking):
 
 The release APK is unsigned; sign it with your keystore (`apksigner sign ...`) before installing. R8 is enabled, so smoke-test a signed release on the phone after changing dependencies or reflection-heavy code.
 
+Once a change is verified (tests, plus the emulator for UI), install the debug APK on your phone.
+
 ## Checks
 
 ```powershell
