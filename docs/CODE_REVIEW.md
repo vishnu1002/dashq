@@ -25,7 +25,7 @@ Status: `Open` / `Fixed` / `Deferred`.
 | B11 | Low | UI | The status chip can grow unbounded with long link text. | `maxLines = 1` + ellipsis. | Fixed |
 | B12 | Low | UI | Navigation icons are text glyphs ("⌂", "⏱", "⚙") with no real content descriptions. | Add semantics/content descriptions (or vector icons). | Fixed |
 | B13 | Low | UI | The screen can turn off while riding. | Keep the screen on while the dashboard is open. | Fixed |
-| B14 | Low | Lifecycle | No foreground service yet, so Android can kill the process and stop recording. | Covered by M1 in the migration plan. | Deferred (M1) |
+| B14 | Low | Lifecycle | No foreground service yet, so Android can kill the process and stop recording. | Covered by M1 in the migration plan. | Fixed (M1) |
 
 ## Improvements
 

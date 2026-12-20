@@ -1,7 +1,13 @@
 # dashq - migration plan: Java Views -> Kotlin + Compose M3 Expressive
 
 Created: 2026-12-19
-Status: planned (not started)
+Status: in progress
+
+Current state (2026-12-20): Kotlin + Compose M3 Expressive UI is live, the core
+(`IqubeFrame`, `NavText`, `NavigationPacket`) is Kotlin, `RideStateMachine` and
+`RideHistoryStore` exist with tests, and BLE now runs in a foreground service
+(`DashService`) driven by the app and the Quick Settings tile. Remaining work is
+mostly the ride-recording features and the final core/service migration.
 
 Goal: move the dashq UI to Kotlin + Jetpack Compose with Material 3 Expressive,
 keep the BLE/protocol logic correct during the move, and end with a clean,

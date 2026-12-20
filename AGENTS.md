@@ -1,0 +1,41 @@
+# AGENTS.md
+
+`dashq` is a local-only Android dashboard for the TVS iQube cluster. One Gradle module, `:phone` (`dev.dashq.phone`), mixing Java (BLE/service/notifications) and Kotlin (Compose UI, pure logic). The app deliberately has no `INTERNET` permission; don't add network access or server-backed features.
+
+## Build, test, install
+
+From the repo root in PowerShell:
+
+```powershell
+. ..\..\env.ps1                 # Morphe root env: JDK 21 + Android SDK; skip only if your shell already has them
+.\gradlew.bat :phone:testDebugUnitTest
+.\gradlew.bat :phone:assembleDebug
+adb install -r phone\build\outputs\apk\debug\phone-debug.apk
+```
+
+- Single test class: `.\gradlew.bat :phone:testDebugUnitTest --tests "dev.dashq.phone.IqubeFrameTest"` (append `.methodName` for one test).
+- `phone/build.gradle.kts` uses `compileSdk = 37`; AGP 9.1 warns it was tested only through 36.1, yet the build succeeds.
+- No CI, lint, or formatter is configured. Verification is unit tests plus `assembleDebug`.
+- Tests are JVM-only under `src/test/java` and `src/test/kotlin`; there are no instrumented or Compose UI tests set up.
+
+## Architecture
+
+- Single module; layers are packages. `core/` is pure Kotlin and must not import `android.*`. `data/` is ride persistence. `ui/` is Compose. Source sets are split: Java in `src/main/java`, Kotlin in `src/main/kotlin` (mirror this in tests).
+- `BleController` (Java singleton, use `BleController.get(context)`) owns the GATT link, reconnect logic, heartbeat, serialized write queue, and ride recording. `DashService` is the foreground service that owns its lifecycle; `MainActivity` and `DashTileService` drive it with CONNECT/DISCONNECT intents.
+- `DashCompose` is a global Compose state bridge mutated by Java callbacks. BLE callbacks post to the main thread before touching it; preserve that pattern.
+- `DashNotificationListener` turns Google Maps/call notifications into cluster packets via `BleLink`, the static writer bridge.
+- No standalone Kotlin plugin: AGP 9 provides Kotlin; only the Compose plugin is applied at the root.
+
+## Protocol and runtime gotchas
+
+- Cluster frames are 20 bytes. Format and offsets are in `capture/README.md` and the `IqubeFrame` KDoc. Checksum failure is informational only - real frames often fail it, so don't reject frames for it.
+- The cluster streams telemetry only while the phone sends the `5B 4A` status heartbeat every 5 s.
+- All GATT writes must go through `BleController`'s queue (`writeToScooter` -> `drainWriteQueue`); only one write may be in flight.
+- Log tag is `DashqBle`; persisted logs go to `Android/data/dev.dashq.phone/files/logs/dashq-*.log`. Decode captures with `capture/decode-frames.ps1`.
+- Settings live in SharedPreferences `dashq`; ride history is `files/rides.tsv` (CSV import/export through SAF).
+- Notification forwarding needs the user to grant notification access manually; nav/call behavior cannot be fully tested without it.
+
+## Docs
+
+- `docs/STATUS.md` = feature status/research; `docs/MIGRATION_PLAN.md` = Java-to-Compose plan; `docs/CODE_REVIEW.md` = known bugs/improvements.
+- Trust source and Gradle files over docs when they disagree.

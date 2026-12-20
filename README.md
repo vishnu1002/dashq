@@ -4,33 +4,51 @@ A local-only dashboard for TVS vehicles, built around the BLE cluster link of a
 TVS iQube. It talks directly to the scooter's cluster - no TVS account, no server,
 and no internet permission.
 
-## Build and run
+The project has its own Git repository here (`app/dashq`), separate from the
+workspace repository that holds the Morphe tooling.
 
-Requirements: JDK 21, Android SDK (platform 36, build-tools 36).
+## Requirements
+
+- JDK 21
+- Android SDK platform 37 and build-tools 36
+- `adb` (only to install on a device)
+
+The workspace-root `env.ps1` sets up the JDK and SDK for the current shell.
+
+## Build, test, install
 
 ```powershell
 cd D:\Workspace\DEV\morphe
 . .\env.ps1
 
 cd app\dashq
-.\gradlew.bat :phone:testDebugUnitTest :phone:assembleDebug
+.\gradlew.bat :phone:testDebugUnitTest
+.\gradlew.bat :phone:assembleDebug
 adb install -r phone\build\outputs\apk\debug\phone-debug.apk
 ```
+
+Run the tests before installing - the AGENTS instructions require it.
 
 ## Layout
 
 ```
 app/dashq/
-├── phone/                     Android app module (Java, no AndroidX)
-│   └── src/main/java/dev/dashq/phone/
-│       ├── MainActivity.java        BLE link, UI, status packet, rider name
-│       ├── DashNotificationListener.java  caller + navigation forwarding
-│       ├── IqubeFrame.java         cluster frame decoder
-│       ├── NavigationPacket.java   cluster navigation packets
-│       ├── NavText.java            Google Maps text parsing
-│       └── BleLink.java            bridge from the listener to the BLE writer
+├── phone/                     Android app module (Kotlin + Compose + Java)
+│   └── src/main/
+│       ├── java/dev/dashq/phone/
+│       │   ├── BleController.java            GATT link, reconnect, heartbeat, ride recording
+│       │   ├── DashService.java              foreground service that owns the link
+│       │   ├── DashTileService.java          Quick Settings connect/disconnect tile
+│       │   ├── DashNotificationListener.java caller + navigation forwarding
+│       │   ├── MainActivity.java             UI and permissions
+│       │   └── BleLink.java                  notification listener -> BLE writer bridge
+│       └── kotlin/dev/dashq/phone/
+│           ├── core/                        pure logic (no Android imports)
+│           ├── data/                        ride record + history storage
+│           └── ui/                          Compose screens, theme, state bridge, haptics
 ├── capture/                   BLE capture notes and frame decoder
-└── docs/STATUS.md             what works, what is planned, what cannot work
+├── docs/                      STATUS.md, MIGRATION_PLAN.md, CODE_REVIEW.md
+└── .opencode/skills/          reusable project skills for OpenCode agents
 ```
 
 ## BLE protocol (iQube)
@@ -45,3 +63,10 @@ app/dashq/
 Frames are 20 bytes: start (`5A`), data id, 16-byte payload, checksum, `FF`.
 The cluster only streams telemetry while the phone sends its periodic `5B 4A`
 status packet.
+
+## Docs
+
+- `docs/STATUS.md` - what works, what is planned, what cannot work
+- `docs/MIGRATION_PLAN.md` - Java to Kotlin/Compose migration and task tracker
+- `docs/CODE_REVIEW.md` - known bugs and improvements
+- `AGENTS.md` - instructions for coding agents working in this repo

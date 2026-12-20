@@ -22,6 +22,8 @@ writes, and phone-side local features.
 | Bond handling | DONE | Uses the OS bond; pairs on first connect if needed |
 | Auto-connect after a drop | DONE | Falls back to Android `autoConnect` when ignition cycles the link |
 | Re-subscribe on every connection | DONE | CCC descriptor written again after each reconnect |
+| Foreground service owns the link | DONE | `DashService`, keeps BLE alive in the background |
+| Quick Settings tile | DONE | Connect / disconnect from the shade |
 
 ### Telemetry (read from cluster)
 
