@@ -137,4 +137,14 @@ public class MainActivity extends ComponentActivity implements DashActions {
     public void setDemoActive(boolean active) {
         DashCompose.setDemoActive(active);
     }
+
+    @Override
+    public void deleteRide(long startedAt) {
+        BleController.get(this).deleteRide(startedAt);
+    }
+
+    @Override
+    public void clearRides() {
+        BleController.get(this).clearRides();
+    }
 }

@@ -432,6 +432,16 @@ public final class BleController {
         toast("Marked " + stamp);
     }
 
+    public void deleteRide(long startedAt) {
+        rideStore.delete(startedAt);
+        DashCompose.setRides(rideStore.load());
+    }
+
+    public void clearRides() {
+        rideStore.clear();
+        DashCompose.setRides(rideStore.load());
+    }
+
     // ------------------------------------------------------------------ bonding
 
     private final BroadcastReceiver bondReceiver = new BroadcastReceiver() {

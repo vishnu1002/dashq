@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.AlertDialog
@@ -30,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -112,7 +115,7 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                TAB_HISTORY -> HistoryContent(state.rides)
+                TAB_HISTORY -> HistoryContent(state.rides, actions)
                 TAB_SETTINGS -> SettingsContent(state, actions)
                 else -> DashboardContent(state, actions)
             }
@@ -388,29 +391,119 @@ private fun RideCard(km: Double, seconds: Long, average: Double, top: Int) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HistoryContent(rides: List<RideRecord>) {
+private fun HistoryContent(rides: List<RideRecord>, actions: DashActions) {
     if (rides.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("No rides yet", style = MaterialTheme.typography.bodyLarge)
         }
         return
     }
+
+    var selected by remember { mutableStateOf<RideRecord?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val tap = rememberTap()
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item {
+            SummaryCard(
+                count = rides.size,
+                totalKm = rides.sumOf { it.distanceKm },
+                topSpeed = rides.maxOf { it.topSpeedKmh },
+            )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Recent rides", style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = { tap { confirmClear = true } }) {
+                    Text("Clear all")
+                }
+            }
+        }
         items(rides.asReversed()) { ride ->
-            RideHistoryCard(ride)
+            RideHistoryCard(ride) { selected = ride }
+        }
+    }
+
+    selected?.let { ride ->
+        ModalBottomSheet(onDismissRequest = { selected = null }) {
+            RideDetail(
+                ride = ride,
+                onDelete = {
+                    tap { actions.deleteRide(ride.startedAt) }
+                    selected = null
+                },
+            )
+        }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Clear all rides?") },
+            text = { Text("This deletes ${rides.size} saved rides from this phone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    tap { actions.clearRides() }
+                    confirmClear = false
+                }) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SummaryCard(count: Int, totalKm: Double, topSpeed: Int) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Rides", style = MaterialTheme.typography.labelMedium)
+                Text("$count", style = MaterialTheme.typography.headlineSmall)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Distance", style = MaterialTheme.typography.labelMedium)
+                Text(String.format(Locale.ROOT, "%.1f km", totalKm), style = MaterialTheme.typography.headlineSmall)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Top", style = MaterialTheme.typography.labelMedium)
+                Text("$topSpeed", style = MaterialTheme.typography.headlineSmall)
+            }
         }
     }
 }
 
 @Composable
-private fun RideHistoryCard(ride: RideRecord) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun RideHistoryCard(ride: RideRecord, onClick: () -> Unit) {
+    val context = LocalContext.current
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                Haptics.tick(context)
+                onClick()
+            },
+    ) {
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -435,6 +528,53 @@ private fun RideHistoryCard(ride: RideRecord) {
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+    }
+}
+
+@Composable
+private fun RideDetail(ride: RideRecord, onDelete: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(formatDate(ride.startedAt), style = MaterialTheme.typography.headlineSmall)
+        DetailRow("Ended", formatDate(ride.endedAt))
+        DetailRow("Distance", String.format(Locale.ROOT, "%.2f km", ride.distanceKm))
+        DetailRow("Moving time", formatDuration(ride.movingSeconds))
+        DetailRow("Elapsed", formatDuration(((ride.endedAt - ride.startedAt) / 1000).coerceAtLeast(0)))
+        DetailRow("Average", String.format(Locale.ROOT, "%.1f km/h", ride.averageSpeedKmh))
+        DetailRow("Top speed", "${ride.topSpeedKmh} km/h")
+        DetailRow("ECO", String.format(Locale.ROOT, "%.1f km", ride.ecoKm))
+        DetailRow("POWER", String.format(Locale.ROOT, "%.1f km", ride.powerKm))
+        DetailRow(
+            "Battery",
+            if (ride.batteryStart >= 0) "${ride.batteryStart}% → ${ride.batteryEnd}%" else "--",
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onDelete,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error,
+            ),
+        ) {
+            Text("Delete this ride")
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

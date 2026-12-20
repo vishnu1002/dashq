@@ -72,6 +72,26 @@ class RideHistoryStoreTest {
     }
 
     @Test
+    fun deleteRemovesOnlyThatRide() {
+        val store = RideHistoryStore(folder.newFile())
+        store.append(ride(1000))
+        store.append(ride(2000))
+        store.append(ride(3000))
+
+        store.delete(2000)
+
+        assertEquals(listOf(1000L, 3000L), store.load().map { it.startedAt })
+    }
+
+    @Test
+    fun deleteMissingRideKeepsEverything() {
+        val store = RideHistoryStore(folder.newFile())
+        store.append(ride(1000))
+        store.delete(9999)
+        assertEquals(1, store.load().size)
+    }
+
+    @Test
     fun clearRemovesHistory() {
         val store = RideHistoryStore(folder.newFile())
         store.append(ride(1000))

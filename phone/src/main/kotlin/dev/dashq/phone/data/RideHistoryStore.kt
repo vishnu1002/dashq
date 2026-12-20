@@ -22,6 +22,12 @@ class RideHistoryStore(private val file: File) {
         file.appendText(record.toLine() + "\n")
     }
 
+    fun delete(startedAt: Long) {
+        if (!file.exists()) return
+        val kept = load().filterNot { it.startedAt == startedAt }
+        file.writeText(kept.joinToString("") { it.toLine() + "\n" })
+    }
+
     fun clear() {
         file.delete()
     }

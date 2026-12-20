@@ -43,4 +43,6 @@ interface DashActions {
     fun setServiceInterval(km: Int)
     fun resetService()
     fun setDemoActive(active: Boolean)
+    fun deleteRide(startedAt: Long)
+    fun clearRides()
 }
