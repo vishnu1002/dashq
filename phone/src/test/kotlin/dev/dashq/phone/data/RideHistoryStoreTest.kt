@@ -105,4 +105,26 @@ class RideHistoryStoreTest {
         assertNull(RideRecord.fromLine("1\t2\t3"))
         assertNull(RideRecord.fromLine("x\ty\tz\ta\tb\tc\td\te\tf\tg"))
     }
+
+    @Test
+    fun csvRoundTrip() {
+        val record = ride(1000)
+        assertEquals(record, RideRecord.parseCsv(record.toCsvLine()))
+    }
+
+    @Test
+    fun csvHeaderIsRejected() {
+        assertNull(RideRecord.parseCsv(RideRecord.csvHeader()))
+    }
+
+    @Test
+    fun importRidesAddsOnlyNewRecords() {
+        val store = RideHistoryStore(folder.newFile())
+        store.append(ride(1000))
+
+        val added = store.importRides(listOf(ride(1000), ride(2000)))
+
+        assertEquals(1, added)
+        assertEquals(listOf(1000L, 2000L), store.load().map { it.startedAt })
+    }
 }

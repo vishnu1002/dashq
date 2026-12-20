@@ -26,13 +26,37 @@ data class RideRecord(
         batteryEnd,
     ).joinToString(SEPARATOR)
 
+    fun toCsvLine(): String = listOf(
+        startedAt,
+        endedAt,
+        distanceKm,
+        movingSeconds,
+        averageSpeedKmh,
+        topSpeedKmh,
+        ecoKm,
+        powerKm,
+        batteryStart,
+        batteryEnd,
+    ).joinToString(",")
+
     companion object {
         private const val SEPARATOR = "\t"
         private const val FIELD_COUNT = 10
+        private const val CSV_HEADER =
+            "startedAt,endedAt,distanceKm,movingSeconds,averageSpeedKmh,topSpeedKmh,ecoKm,powerKm,batteryStart,batteryEnd"
 
-        fun fromLine(line: String): RideRecord? {
+        @JvmStatic
+        fun csvHeader(): String = CSV_HEADER
+
+        @JvmStatic
+        fun parseCsv(line: String): RideRecord? = fromParts(line, ",")
+
+        fun fromLine(line: String): RideRecord? = fromParts(line, SEPARATOR)
+
+        private fun fromParts(line: String, separator: String): RideRecord? {
             if (line.isBlank()) return null
-            val parts = line.split(SEPARATOR)
+            if (line.startsWith("startedAt")) return null
+            val parts = line.split(separator)
             if (parts.size != FIELD_COUNT) return null
             return try {
                 RideRecord(

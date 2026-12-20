@@ -1,5 +1,6 @@
 package dev.dashq.phone.ui
 
+import android.net.Uri
 import dev.dashq.phone.data.RideRecord
 
 /** Immutable snapshot rendered by the Compose dashboard. */
@@ -45,4 +46,6 @@ interface DashActions {
     fun setDemoActive(active: Boolean)
     fun deleteRide(startedAt: Long)
     fun clearRides()
+    fun exportRides(uri: Uri)
+    fun importRides(uri: Uri)
 }

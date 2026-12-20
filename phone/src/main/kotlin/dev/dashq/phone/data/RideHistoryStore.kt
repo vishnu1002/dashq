@@ -28,6 +28,17 @@ class RideHistoryStore(private val file: File) {
         file.writeText(kept.joinToString("") { it.toLine() + "\n" })
     }
 
+    /** Appends rides that are not already stored. Returns how many were added. */
+    fun importRides(records: List<RideRecord>): Int {
+        var added = 0
+        records.forEach { record ->
+            val before = load().size
+            append(record)
+            if (load().size > before) added++
+        }
+        return added
+    }
+
     fun clear() {
         file.delete()
     }

@@ -1,5 +1,8 @@
 package dev.dashq.phone.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -396,19 +399,16 @@ private fun RideCard(km: Double, seconds: Long, average: Double, top: Int) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HistoryContent(rides: List<RideRecord>, actions: DashActions, editable: Boolean) {
-    if (rides.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No rides yet", style = MaterialTheme.typography.bodyLarge)
-        }
-        return
-    }
-
-    var selected by remember { mutableStateOf<RideRecord?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     val tap = rememberTap()
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri -> if (uri != null) actions.exportRides(uri) }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) actions.importRides(uri) }
 
     LazyColumn(
         modifier = Modifier
@@ -417,44 +417,66 @@ private fun HistoryContent(rides: List<RideRecord>, actions: DashActions, editab
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            SummaryCard(
-                count = rides.size,
-                totalKm = rides.sumOf { it.distanceKm },
-                topSpeed = rides.maxOf { it.topSpeedKmh },
-            )
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Recent rides", style = MaterialTheme.typography.titleMedium)
-                if (editable) {
-                    TextButton(onClick = { tap { confirmClear = true } }) {
-                        Text("Clear all")
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { tap { exportLauncher.launch("dashq-rides.csv") } },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Export")
+                }
+                OutlinedButton(
+                    onClick = {
+                        tap {
+                            importLauncher.launch(arrayOf("text/csv", "text/*", "application/octet-stream"))
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Import")
                 }
             }
         }
-        items(rides.asReversed()) { ride ->
-            RideHistoryCard(ride) { selected = ride }
-        }
-    }
 
-    selected?.let { ride ->
-        ModalBottomSheet(onDismissRequest = { selected = null }) {
-            RideDetail(
-                ride = ride,
-                onDelete = if (editable) {
-                    {
-                        tap { actions.deleteRide(ride.startedAt) }
-                        selected = null
+        if (rides.isEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("No rides yet", style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        } else {
+            item {
+                SummaryCard(
+                    count = rides.size,
+                    totalKm = rides.sumOf { it.distanceKm },
+                    topSpeed = rides.maxOf { it.topSpeedKmh },
+                )
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Recent rides", style = MaterialTheme.typography.titleMedium)
+                    if (editable) {
+                        TextButton(onClick = { tap { confirmClear = true } }) {
+                            Text("Clear all")
+                        }
                     }
-                } else {
-                    null
-                },
-            )
+                }
+            }
+            items(rides.asReversed()) { ride ->
+                RideHistoryCard(
+                    ride = ride,
+                    editable = editable,
+                    onDelete = { actions.deleteRide(ride.startedAt) },
+                )
+            }
         }
     }
 
@@ -505,78 +527,62 @@ private fun SummaryCard(count: Int, totalKm: Double, topSpeed: Int) {
 }
 
 @Composable
-private fun RideHistoryCard(ride: RideRecord, onClick: () -> Unit) {
+private fun RideHistoryCard(ride: RideRecord, editable: Boolean, onDelete: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                Haptics.tick(context)
-                onClick()
-            },
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(formatDate(ride.startedAt), style = MaterialTheme.typography.titleMedium)
-            Text(
-                String.format(Locale.ROOT, "%.2f km · %s", ride.distanceKm, formatDuration(ride.movingSeconds)),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                String.format(Locale.ROOT, "Avg %.1f km/h · Top %d km/h", ride.averageSpeedKmh, ride.topSpeedKmh),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                String.format(
-                    Locale.ROOT,
-                    "ECO %.1f km · POWER %.1f km · %s",
-                    ride.ecoKm,
-                    ride.powerKm,
-                    if (ride.batteryStart >= 0) "battery ${ride.batteryStart}% → ${ride.batteryEnd}%" else "battery --",
-                ),
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-    }
-}
 
-@Composable
-private fun RideDetail(ride: RideRecord, onDelete: (() -> Unit)?) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(formatDate(ride.startedAt), style = MaterialTheme.typography.headlineSmall)
-        DetailRow("Ended", formatDate(ride.endedAt))
-        DetailRow("Distance", String.format(Locale.ROOT, "%.2f km", ride.distanceKm))
-        DetailRow("Moving time", formatDuration(ride.movingSeconds))
-        DetailRow("Elapsed", formatDuration(((ride.endedAt - ride.startedAt) / 1000).coerceAtLeast(0)))
-        DetailRow("Average", String.format(Locale.ROOT, "%.1f km/h", ride.averageSpeedKmh))
-        DetailRow("Top speed", "${ride.topSpeedKmh} km/h")
-        DetailRow("ECO", String.format(Locale.ROOT, "%.1f km", ride.ecoKm))
-        DetailRow("POWER", String.format(Locale.ROOT, "%.1f km", ride.powerKm))
-        DetailRow(
-            "Battery",
-            if (ride.batteryStart >= 0) "${ride.batteryStart}% → ${ride.batteryEnd}%" else "--",
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-        if (onDelete != null) {
-            OutlinedButton(
-                onClick = onDelete,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error,
-                ),
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        Haptics.tick(context)
+                        expanded = !expanded
+                    },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Delete this ride")
+                Text(formatShortDate(ride.startedAt), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    String.format(Locale.ROOT, "%.1f km · %s", ride.distanceKm, formatDuration(ride.movingSeconds)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier.padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    DetailRow("Started", formatDate(ride.startedAt))
+                    DetailRow("Ended", formatDate(ride.endedAt))
+                    DetailRow("Elapsed", formatDuration(((ride.endedAt - ride.startedAt) / 1000).coerceAtLeast(0)))
+                    DetailRow("Average", String.format(Locale.ROOT, "%.1f km/h", ride.averageSpeedKmh))
+                    DetailRow("Top speed", "${ride.topSpeedKmh} km/h")
+                    DetailRow("ECO", String.format(Locale.ROOT, "%.1f km", ride.ecoKm))
+                    DetailRow("POWER", String.format(Locale.ROOT, "%.1f km", ride.powerKm))
+                    DetailRow(
+                        "Battery",
+                        if (ride.batteryStart >= 0) "${ride.batteryStart}% → ${ride.batteryEnd}%" else "--",
+                    )
+                    if (editable) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                Haptics.tick(context)
+                                onDelete()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error,
+                            ),
+                        ) {
+                            Text("Delete this ride")
+                        }
+                    }
+                }
             }
         }
-        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -817,6 +823,9 @@ private fun RawLog(lines: List<String>) {
 
 private fun formatDate(millis: Long): String =
     SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault()).format(Date(millis))
+
+private fun formatShortDate(millis: Long): String =
+    SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(millis))
 
 private fun formatDuration(seconds: Long): String {
     val minutes = seconds / 60

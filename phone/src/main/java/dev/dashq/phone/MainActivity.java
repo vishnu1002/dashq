@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -146,5 +147,15 @@ public class MainActivity extends ComponentActivity implements DashActions {
     @Override
     public void clearRides() {
         BleController.get(this).clearRides();
+    }
+
+    @Override
+    public void exportRides(Uri uri) {
+        BleController.get(this).exportRides(uri);
+    }
+
+    @Override
+    public void importRides(Uri uri) {
+        BleController.get(this).importRides(uri);
     }
 }

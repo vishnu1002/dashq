@@ -23,6 +23,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -34,6 +35,13 @@ import android.widget.Toast;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.Calendar;
@@ -440,6 +448,42 @@ public final class BleController {
     public void clearRides() {
         rideStore.clear();
         DashCompose.setRides(rideStore.load());
+    }
+
+    public void exportRides(Uri uri) {
+        try (OutputStream out = context.getContentResolver().openOutputStream(uri, "wt");
+             BufferedWriter writer = out == null ? null
+                     : new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8))) {
+            if (writer == null) return;
+            writer.write(RideRecord.csvHeader());
+            writer.newLine();
+            for (RideRecord ride : rideStore.load()) {
+                writer.write(ride.toCsvLine());
+                writer.newLine();
+            }
+            toast("Exported " + rideStore.load().size() + " rides");
+        } catch (IOException e) {
+            toast("Export failed: " + e.getMessage());
+        }
+    }
+
+    public void importRides(Uri uri) {
+        try (InputStream in = context.getContentResolver().openInputStream(uri);
+             BufferedReader reader = in == null ? null
+                     : new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+            if (reader == null) return;
+            List<RideRecord> records = new java.util.ArrayList<>();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                RideRecord record = RideRecord.parseCsv(line);
+                if (record != null) records.add(record);
+            }
+            int added = rideStore.importRides(records);
+            DashCompose.setRides(rideStore.load());
+            toast("Imported " + added + " rides");
+        } catch (IOException e) {
+            toast("Import failed: " + e.getMessage());
+        }
     }
 
     // ------------------------------------------------------------------ bonding
