@@ -531,15 +531,17 @@ private fun RideHistoryCard(ride: RideRecord, editable: Boolean, onDelete: () ->
     var expanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                Haptics.tick(context)
+                expanded = !expanded
+            },
+    ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        Haptics.tick(context)
-                        expanded = !expanded
-                    },
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
