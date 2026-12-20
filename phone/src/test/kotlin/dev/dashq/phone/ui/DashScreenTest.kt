@@ -48,7 +48,7 @@ class DashScreenTest {
 
     @Test
     fun debugLogIsHiddenByDefault() {
-        setContent(DashUiState(rawLines = listOf("5A100002C60E")))
+        setContent(DashUiState(rawLines = listOf(RawLine(1, "5A100002C60E"))))
 
         compose.onNodeWithContentDescription("Settings").performClick()
 
@@ -57,7 +57,7 @@ class DashScreenTest {
 
     @Test
     fun debugLogIsShownWhenEnabled() {
-        setContent(DashUiState(debugLogs = true, rawLines = listOf("5A100002C60E")))
+        setContent(DashUiState(debugLogs = true, rawLines = listOf(RawLine(1, "5A100002C60E"))))
 
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Log console"))

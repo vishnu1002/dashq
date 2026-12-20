@@ -227,7 +227,7 @@ public final class BleController {
   /** Keeps the home-screen widget in sync, at most once per second. */
   private void maybeUpdateWidget() {
     long now = System.currentTimeMillis();
-    if (now - lastWidgetUpdateAt < 1000) return;
+    if (now - lastWidgetUpdateAt < 5000) return;
     lastWidgetUpdateAt = now;
 
     context
@@ -669,13 +669,17 @@ public final class BleController {
       appendRaw(hex + (frame != null ? "  -> " + frame.summary() : "  (not a TVS frame)"));
       if (frame == null) return;
 
-      DashCompose.applyFrame(frame);
+      RideSnapshot rideToShow = null;
+      double kmPerPercent = Double.NaN;
+      double projectedRange = Double.NaN;
+
       if (frame.dataId == IqubeFrame.DATA_BATTERY) {
         lastBatteryPct = frame.battery;
         lastDte = frame.range;
         if (lastOdometer >= 0) {
           RangeInsight insight = rangeAnalytics.onFrame(lastOdometer, frame.battery, frame.range);
-          DashCompose.setRangeInsight(insight.getKmPerPercent(), insight.getProjectedRangeKm());
+          kmPerPercent = insight.getKmPerPercent();
+          projectedRange = insight.getProjectedRangeKm();
         }
       }
       if (frame.dataId == IqubeFrame.DATA_SPEED) {
@@ -691,22 +695,24 @@ public final class BleController {
                 frame.mode,
                 frame.ignitionOn,
                 System.currentTimeMillis());
-        DashCompose.applyRide(ride);
+        rideToShow = ride;
         if (!wasRiding && ride.getActive()) {
           rideStartBattery = lastBatteryPct;
           rangeAnalytics.reset(frame.odometer, lastBatteryPct);
         } else if (wasRiding && !ride.getActive()) {
           saveRide(ride);
           rideMachine.reset();
-          DashCompose.applyRide(new RideSnapshot());
+          rideToShow = new RideSnapshot();
           rideStartBattery = -1;
         }
         lastRide = ride;
         wasRiding = ride.getActive();
 
         RangeInsight insight = rangeAnalytics.onFrame(frame.odometer, lastBatteryPct, lastDte);
-        DashCompose.setRangeInsight(insight.getKmPerPercent(), insight.getProjectedRangeKm());
+        kmPerPercent = insight.getKmPerPercent();
+        projectedRange = insight.getProjectedRangeKm();
       }
+      DashCompose.applyFrame(frame, rideToShow, kmPerPercent, projectedRange);
       if (frame.dataId == IqubeFrame.DATA_TRIP) {
         if (lastTripA > 0.5 && frame.tripA < lastTripA - 0.5) {
           event(String.format(Locale.ROOT, "TRIP A reset (was %.1f km)", lastTripA));

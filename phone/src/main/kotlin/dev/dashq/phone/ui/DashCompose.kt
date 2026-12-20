@@ -21,6 +21,7 @@ object DashCompose {
 
     private var state by mutableStateOf(DashUiState())
     private var preDemoState: DashUiState? = null
+    private var nextRawId = 0L
 
     @JvmStatic
     fun setContent(
@@ -84,10 +85,15 @@ object DashCompose {
     }
 
     @JvmStatic
-    fun applyFrame(frame: IqubeFrame) {
+    fun applyFrame(
+        frame: IqubeFrame,
+        ride: RideSnapshot?,
+        kmPerPercent: Double,
+        projectedRangeKm: Double,
+    ) {
         if (state.demoActive) return
         val current = state
-        state =
+        var next =
             when (frame.dataId) {
                 IqubeFrame.DATA_SPEED -> {
                     current.copy(
@@ -135,6 +141,33 @@ object DashCompose {
                     current
                 }
             }
+
+        if (ride != null) {
+            next =
+                next.copy(
+                    rideKm = ride.distanceKm,
+                    rideSeconds = ride.movingSeconds,
+                    rideAverage = ride.averageSpeedKmh,
+                    rideTop = ride.topSpeedKmh,
+                    elapsedSeconds = ride.elapsedSeconds,
+                    paused = ride.paused,
+                    best0to30 = ride.best0to30Seconds,
+                    best0to60 = ride.best0to60Seconds,
+                    ecoKm = ride.ecoKm,
+                    powerKm = ride.powerKm,
+                    ecoSeconds = ride.ecoSeconds,
+                    powerSeconds = ride.powerSeconds,
+                )
+        }
+
+        if (!kmPerPercent.isNaN() || !projectedRangeKm.isNaN()) {
+            next =
+                next.copy(
+                    kmPerPercent = if (kmPerPercent.isNaN()) next.kmPerPercent else kmPerPercent,
+                    projectedRangeKm = if (projectedRangeKm.isNaN()) next.projectedRangeKm else projectedRangeKm,
+                )
+        }
+        state = next
     }
 
     @JvmStatic
@@ -158,20 +191,10 @@ object DashCompose {
     }
 
     @JvmStatic
-    fun setRangeInsight(
-        kmPerPercent: Double,
-        projectedRangeKm: Double,
-    ) {
-        state =
-            state.copy(
-                kmPerPercent = kmPerPercent,
-                projectedRangeKm = projectedRangeKm,
-            )
-    }
-
-    @JvmStatic
     fun addRaw(line: String) {
-        state = state.copy(rawLines = (state.rawLines + line).takeLast(MAX_RAW_LINES))
+        if (!state.debugLogs) return
+        val entry = RawLine(nextRawId++, line)
+        state = state.copy(rawLines = (state.rawLines + entry).takeLast(MAX_RAW_LINES))
     }
 
     @JvmStatic

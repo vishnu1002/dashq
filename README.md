@@ -96,4 +96,5 @@ status packet.
 - `docs/android-skills.md` - installed Android agent skills and their source
 - `docs/testing.md` - test strategy, commands and coverage
 - `docs/emulator.md` - headless emulator setup for UI work and screenshots
+- `docs/performance.md` - Compose performance audit and follow-ups
 - `AGENTS.md` - instructions for coding agents working in this repo

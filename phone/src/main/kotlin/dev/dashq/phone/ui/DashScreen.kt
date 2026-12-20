@@ -1,5 +1,6 @@
 package dev.dashq.phone.ui
 
+import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -442,6 +443,8 @@ private fun androidx.compose.foundation.layout.RowScope.Metric(label: String, va
 private fun HistoryContent(rides: List<RideRecord>, actions: DashActions, editable: Boolean) {
     var confirmClear by remember { mutableStateOf(false) }
     val tap = rememberTap()
+    val context = LocalContext.current
+    val reversed = remember(rides) { rides.asReversed() }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri -> if (uri != null) actions.exportRides(uri) }
@@ -505,10 +508,11 @@ private fun HistoryContent(rides: List<RideRecord>, actions: DashActions, editab
                     }
                 }
             }
-            items(rides.asReversed()) { ride ->
+            items(reversed, key = { it.startedAt }, contentType = { "ride" }) { ride ->
                 RideHistoryCard(
                     ride = ride,
                     editable = editable,
+                    context = context,
                     onDelete = { actions.deleteRide(ride.startedAt) },
                 )
             }
@@ -577,9 +581,8 @@ private fun SummaryCard(stats: LifetimeStats) {
 }
 
 @Composable
-private fun RideHistoryCard(ride: RideRecord, editable: Boolean, onDelete: () -> Unit) {
+private fun RideHistoryCard(ride: RideRecord, editable: Boolean, context: Context, onDelete: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    val context = LocalContext.current
 
     Card(
         modifier = Modifier
@@ -852,7 +855,7 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun RawLog(lines: List<String>) {
+private fun RawLog(lines: List<RawLine>) {
     val listState = rememberLazyListState()
     LaunchedEffect(lines.size) {
         if (lines.isNotEmpty()) listState.scrollToItem(lines.size - 1)
@@ -863,9 +866,9 @@ private fun RawLog(lines: List<String>) {
             .fillMaxWidth()
             .height(260.dp),
     ) {
-        items(lines) { line ->
+        items(lines, key = { it.id }, contentType = { "raw" }) { line ->
             Text(
-                text = line,
+                text = line.text,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
             )
