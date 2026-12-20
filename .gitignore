@@ -1,0 +1,17 @@
+# Build output
+.gradle/
+.kotlin/
+build/
+**/build/
+
+# Local SDK path
+local.properties
+
+# IDE
+.idea/
+*.iml
+
+# Packages and captures
+*.apk
+*.aab
+capture/*.log
