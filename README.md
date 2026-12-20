@@ -83,4 +83,6 @@ status packet.
 - `docs/STATUS.md` - what works, what is planned, what cannot work
 - `docs/MIGRATION_PLAN.md` - Java to Kotlin/Compose migration and task tracker
 - `docs/CODE_REVIEW.md` - known bugs and improvements
+- `docs/reference-links.md` - Android/Compose documentation links for the UI work
+- `docs/android-skills.md` - installed Android agent skills and their source
 - `AGENTS.md` - instructions for coding agents working in this repo
