@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -41,6 +42,7 @@ import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -171,6 +173,7 @@ private enum class NavDest(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DashNavigation(selected: Int, onSelect: (Int) -> Unit, floating: Boolean) {
+    val context = LocalContext.current
     if (floating) {
         Box(
             modifier = Modifier
@@ -180,8 +183,12 @@ private fun DashNavigation(selected: Int, onSelect: (Int) -> Unit, floating: Boo
         ) {
             HorizontalFloatingToolbar(
                 expanded = true,
+                colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+                    toolbarContainerColor = Color.Transparent,
+                ),
                 content = {
-                    NavDest.entries.forEach { dest ->
+                    NavDest.entries.forEachIndexed { index, dest ->
+                        if (index > 0) Spacer(modifier = Modifier.width(10.dp))
                         FloatingNavItem(dest, selected == dest.tab) { onSelect(dest.tab) }
                     }
                 },
@@ -192,7 +199,10 @@ private fun DashNavigation(selected: Int, onSelect: (Int) -> Unit, floating: Boo
             NavDest.entries.forEach { dest ->
                 NavigationBarItem(
                     selected = selected == dest.tab,
-                    onClick = { onSelect(dest.tab) },
+                    onClick = {
+                        Haptics.tick(context)
+                        onSelect(dest.tab)
+                    },
                     icon = {
                         Icon(
                             imageVector = if (selected == dest.tab) dest.filled else dest.outlined,
