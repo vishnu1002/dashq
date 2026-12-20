@@ -60,7 +60,8 @@ Rules:
   available; the legacy `com.android.compose.screenshot` plugin is deprecated. Revisit
   when AGP is upgraded.
 - **Instrumented tests** (`androidTest`): device-only flows (permissions dialogs,
-  notifications, real BLE).
+  notifications, real BLE). A headless emulator is set up for this - see
+  [`emulator.md`](emulator.md).
 - **E2E with the scooter**: manual checklist in `.opencode/skills/dashq-verify`.
 
 ## Device verification

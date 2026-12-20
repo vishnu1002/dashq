@@ -95,4 +95,5 @@ status packet.
 - `docs/reference-links.md` - Android/Compose documentation links for the UI work
 - `docs/android-skills.md` - installed Android agent skills and their source
 - `docs/testing.md` - test strategy, commands and coverage
+- `docs/emulator.md` - headless emulator setup for UI work and screenshots
 - `AGENTS.md` - instructions for coding agents working in this repo
