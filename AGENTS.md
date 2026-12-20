@@ -39,3 +39,14 @@ adb install -r phone\build\outputs\apk\debug\phone-debug.apk
 
 - `docs/STATUS.md` = feature status/research; `docs/MIGRATION_PLAN.md` = Java-to-Compose plan; `docs/CODE_REVIEW.md` = known bugs/improvements.
 - Trust source and Gradle files over docs when they disagree.
+
+## Keeping docs current
+
+Whenever a feature or bug fix is completed, update the matching document in the same change - never leave it for later:
+
+- Feature or behavior change -> `docs/STATUS.md` (move the item out of planned, update the tables).
+- Migration task -> `docs/MIGRATION_PLAN.md` (tick the task and the progress table).
+- Bug or improvement -> `docs/CODE_REVIEW.md` (change its status to Fixed/Closed).
+- Build, architecture or workflow change -> `README.md` and this file.
+
+Commit the doc update together with the code, and check `git status` before handing work back: every completed item must be reflected in a tracked doc.

@@ -2,6 +2,9 @@
 
 Last updated: 2026-12-19
 
+> Keep this file current: when a feature or bug is completed, update it in the same
+> change (see `AGENTS.md` -> Keeping docs current).
+
 Legend: **DONE** = implemented and seen working on the iQube · **EXPERIMENTAL** =
 implemented but unverified or partially working · **TODO** = planned · **NO** =
 not possible with what we know.
