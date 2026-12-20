@@ -50,7 +50,7 @@ class DashScreenTest {
     fun debugLogIsHiddenByDefault() {
         setContent(DashUiState(rawLines = listOf(RawLine(1, "5A100002C60E"))))
 
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Settings").performClick()
 
         compose.onNodeWithText("Log console").assertDoesNotExist()
     }
@@ -59,7 +59,7 @@ class DashScreenTest {
     fun debugLogIsShownWhenEnabled() {
         setContent(DashUiState(debugLogs = true, rawLines = listOf(RawLine(1, "5A100002C60E"))))
 
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Settings").performClick()
         compose.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Log console"))
 
         compose.onNodeWithText("Log console").assertExists()
@@ -82,7 +82,7 @@ class DashScreenTest {
         )
         setContent(DashUiState(rides = listOf(ride)))
 
-        compose.onNodeWithContentDescription("History").performClick()
+        compose.onNodeWithText("History").performClick()
         compose.onNodeWithText("Recent rides").assertExists()
         compose.onNodeWithText("Average").assertDoesNotExist()
 
@@ -96,7 +96,7 @@ class DashScreenTest {
     fun settingsToggleUpdatesDebugLogs() {
         setContent(DashUiState(debugLogs = false))
 
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Settings").performClick()
         compose.onNode(isToggleable()).performClick()
 
         assertEquals(true, actions.debugLogs)
@@ -115,6 +115,8 @@ private class FakeActions : DashActions {
     override fun setDebugLogs(enabled: Boolean) {
         debugLogs = enabled
     }
+
+    override fun setFloatingNav(enabled: Boolean) = Unit
 
     override fun setOverspeedLimit(kmh: Int) = Unit
     override fun setServiceInterval(km: Int) = Unit

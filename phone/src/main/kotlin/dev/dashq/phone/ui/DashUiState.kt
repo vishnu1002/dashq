@@ -31,6 +31,7 @@ data class DashUiState(
     val kmPerPercent: Double = -1.0,
     val projectedRangeKm: Double = -1.0,
     val debugLogs: Boolean = false,
+    val floatingNav: Boolean = false,
     val demoActive: Boolean = false,
     val rides: List<RideRecord> = emptyList(),
     val clusterName: String = "--",
@@ -59,6 +60,7 @@ interface DashActions {
     fun openNotificationAccess()
 
     fun setDebugLogs(enabled: Boolean)
+    fun setFloatingNav(enabled: Boolean)
 
     fun setOverspeedLimit(kmh: Int)
 

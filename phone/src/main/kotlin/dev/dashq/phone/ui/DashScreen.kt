@@ -25,6 +25,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -33,14 +40,21 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -116,7 +131,7 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
             )
         },
         bottomBar = {
-            FloatingNavigation(selected = tab, onSelect = { tab = it })
+            DashNavigation(selected = tab, onSelect = { tab = it }, floating = state.floatingNav)
         },
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
@@ -138,60 +153,76 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
 private fun isBusy(link: String): Boolean = link.contains("Waiting", true) || link.contains("Connecting", true) ||
     link.contains("Scanning", true) || link.contains("Pairing", true)
 
+private enum class NavDest(
+    val tab: Int,
+    val label: String,
+    val filled: ImageVector,
+    val outlined: ImageVector,
+) {
+    HISTORY(TAB_HISTORY, "History", Icons.Rounded.DateRange, Icons.Outlined.DateRange),
+    DASH(TAB_DASHBOARD, "Dash", Icons.Rounded.Home, Icons.Outlined.Home),
+    SETTINGS(TAB_SETTINGS, "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings),
+}
+
 /**
- * A single floating pill with the three tabs. No bar or background layer behind it.
+ * Two switchable navigations: the standard M3 NavigationBar and an M3 Expressive
+ * floating toolbar. Dash sits in the middle and selected icons are filled.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FloatingNavigation(selected: Int, onSelect: (Int) -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 18.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 3.dp,
-            shadowElevation = 8.dp,
+private fun DashNavigation(selected: Int, onSelect: (Int) -> Unit, floating: Boolean) {
+    if (floating) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 48.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NavPillItem("⌂", "Dash", selected == TAB_DASHBOARD) { onSelect(TAB_DASHBOARD) }
-                NavPillItem("⏱", "History", selected == TAB_HISTORY) { onSelect(TAB_HISTORY) }
-                NavPillItem("⚙", "Settings", selected == TAB_SETTINGS) { onSelect(TAB_SETTINGS) }
+            HorizontalFloatingToolbar(
+                expanded = true,
+                content = {
+                    NavDest.entries.forEach { dest ->
+                        FloatingNavItem(dest, selected == dest.tab) { onSelect(dest.tab) }
+                    }
+                },
+            )
+        }
+    } else {
+        NavigationBar {
+            NavDest.entries.forEach { dest ->
+                NavigationBarItem(
+                    selected = selected == dest.tab,
+                    onClick = { onSelect(dest.tab) },
+                    icon = {
+                        Icon(
+                            imageVector = if (selected == dest.tab) dest.filled else dest.outlined,
+                            contentDescription = dest.label,
+                        )
+                    },
+                    label = { Text(dest.label) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun NavPillItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
-    val background = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
-    val foreground = if (selected) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+private fun FloatingNavItem(dest: NavDest, selected: Boolean, onClick: () -> Unit) {
     val context = LocalContext.current
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .clickable {
-                Haptics.tick(context)
-                onClick()
-            }
-            .background(background)
-            .padding(horizontal = 18.dp, vertical = 8.dp)
-            .semantics { contentDescription = label },
-    ) {
-        Text(icon, fontSize = 28.sp, color = foreground)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = foreground)
+    if (selected) {
+        FilledIconButton(onClick = {
+            Haptics.tick(context)
+            onClick()
+        }) {
+            Icon(dest.filled, contentDescription = dest.label)
+        }
+    } else {
+        IconButton(onClick = {
+            Haptics.tick(context)
+            onClick()
+        }) {
+            Icon(dest.outlined, contentDescription = dest.label)
+        }
     }
 }
 
@@ -675,6 +706,26 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
                 checked = state.debugLogs,
                 onCheckedChange = { tap { actions.setDebugLogs(it) } },
             )
+        }
+
+        SettingsSection("Navigation") {
+            Text("Style", style = MaterialTheme.typography.titleSmall)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
+                    selected = !state.floatingNav,
+                    onClick = { tap { actions.setFloatingNav(false) } },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                ) {
+                    Text("Bar")
+                }
+                SegmentedButton(
+                    selected = state.floatingNav,
+                    onClick = { tap { actions.setFloatingNav(true) } },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                ) {
+                    Text("Floating")
+                }
+            }
         }
 
         SettingsSection("Alerts") {

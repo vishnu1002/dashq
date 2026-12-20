@@ -208,6 +208,11 @@ object DashCompose {
     }
 
     @JvmStatic
+    fun setFloatingNav(enabled: Boolean) {
+        state = state.copy(floatingNav = enabled)
+    }
+
+    @JvmStatic
     fun setRides(rides: List<RideRecord>) {
         state = state.copy(rides = rides)
     }

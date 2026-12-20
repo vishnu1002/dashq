@@ -44,6 +44,7 @@ writes, and phone-side local features.
 ### UI
 
 - Live speed, battery, range, odometer, trip, mode, ignition.
+- Navigation: standard M3 NavigationBar or M3 Expressive floating toolbar (switchable in Settings), rounded Material icons, History - Dash - Settings with Dash centered, filled icon when selected.
 - Link indicator: connected / ready / awake + last frame time.
 - Raw frame log with auto-scroll, Clear log and Mark buttons.
 - Persistent log file: `Android/data/dev.dashq.phone/files/logs/dashq-*.log`.
