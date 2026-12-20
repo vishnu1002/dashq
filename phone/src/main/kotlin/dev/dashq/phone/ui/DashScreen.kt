@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -41,6 +42,7 @@ import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -167,6 +169,7 @@ private enum class NavDest(
  * Two switchable navigations: the standard M3 NavigationBar and an M3 Expressive
  * floating toolbar. Dash sits in the middle and selected icons are filled.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DashNavigation(selected: Int, onSelect: (Int) -> Unit, floating: Boolean) {
     val context = LocalContext.current
@@ -174,17 +177,18 @@ private fun DashNavigation(selected: Int, onSelect: (Int) -> Unit, floating: Boo
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp),
+                .padding(horizontal = 48.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NavDest.entries.forEach { dest ->
-                    FloatingNavItem(dest, selected == dest.tab) { onSelect(dest.tab) }
-                }
-            }
+            HorizontalFloatingToolbar(
+                expanded = true,
+                content = {
+                    NavDest.entries.forEachIndexed { index, dest ->
+                        if (index > 0) Spacer(modifier = Modifier.width(10.dp))
+                        FloatingNavItem(dest, selected == dest.tab) { onSelect(dest.tab) }
+                    }
+                },
+            )
         }
     } else {
         NavigationBar {
