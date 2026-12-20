@@ -18,7 +18,8 @@ adb install -r phone\build\outputs\apk\debug\phone-debug.apk
 - Checks: Spotless (ktlint + google-java-format, ratcheted to `origin/main`), Android Lint with `phone/lint-baseline.xml`, and JVM unit tests.
 - Verify locally: `.\gradlew.bat spotlessCheck :phone:lintDebug :phone:testDebugUnitTest`; auto-format with `.\gradlew.bat spotlessApply`.
 - CI runs the same checks in `.github/workflows/checks.yml`.
-- Tests are JVM-only under `src/test/java` and `src/test/kotlin`; there are no instrumented or Compose UI tests set up.
+- Tests: JVM unit tests and Robolectric Compose UI tests under `src/test/java` / `src/test/kotlin`; no instrumented tests yet (see `docs/testing.md`).
+- Release builds use R8 + resource shrinking (`phone-release-unsigned.apk`, ~1.4 MB); sign before installing and smoke-test after dependency changes.
 
 ## Architecture
 
