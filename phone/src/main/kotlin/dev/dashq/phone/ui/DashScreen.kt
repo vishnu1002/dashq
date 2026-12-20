@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.dashq.phone.data.LifetimeStats
 import dev.dashq.phone.data.RideRecord
 import dev.dashq.phone.data.sampleRides
 import kotlinx.coroutines.delay
@@ -235,11 +236,18 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
             Modifier.fillMaxWidth(),
         )
 
-        RideCard(
-            km = state.rideKm,
-            seconds = state.rideSeconds,
-            average = state.rideAverage,
-            top = state.rideTop,
+        RideCard(state)
+
+        StatCard(
+            "Efficiency",
+            when {
+                state.kmPerPercent >= 0 ->
+                    String.format(Locale.ROOT, "%.2f km/%% · full %.0f km", state.kmPerPercent, state.projectedRangeKm)
+                state.projectedRangeKm >= 0 ->
+                    String.format(Locale.ROOT, "full range ~%.0f km", state.projectedRangeKm)
+                else -> "--"
+            },
+            Modifier.fillMaxWidth(),
         )
 
         ConnectionCard(state = state, actions = actions)
@@ -380,22 +388,47 @@ private fun BatteryDial(battery: Int) {
 }
 
 @Composable
-private fun RideCard(km: Double, seconds: Long, average: Double, top: Int) {
+private fun RideCard(state: DashUiState) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("This ride", style = MaterialTheme.typography.labelMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("This ride", style = MaterialTheme.typography.labelMedium)
+                if (state.paused) {
+                    Text("paused", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
             Text(
-                String.format(Locale.ROOT, "%.2f km · %d s", km, seconds),
+                String.format(Locale.ROOT, "%.2f km · %s", state.rideKm, formatDuration(state.rideSeconds)),
                 style = MaterialTheme.typography.titleLarge,
             )
-            Text(
-                String.format(Locale.ROOT, "Avg %.1f km/h · Top %d km/h", average, top),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Metric("Avg", String.format(Locale.ROOT, "%.1f", state.rideAverage))
+                Metric("Top", state.rideTop.toString())
+                Metric("Elapsed", formatDuration(state.elapsedSeconds))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Metric("0-30", state.best0to30?.let { String.format(Locale.ROOT, "%.1fs", it) } ?: "--")
+                Metric("0-60", state.best0to60?.let { String.format(Locale.ROOT, "%.1fs", it) } ?: "--")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Metric("ECO", String.format(Locale.ROOT, "%.1f km / %ds", state.ecoKm, state.ecoSeconds))
+                Metric("POWER", String.format(Locale.ROOT, "%.1f km / %ds", state.powerKm, state.powerSeconds))
+            }
         }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.Metric(label: String, value: String) {
+    Column(modifier = Modifier.weight(1f)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
     }
 }
 
@@ -450,11 +483,7 @@ private fun HistoryContent(rides: List<RideRecord>, actions: DashActions, editab
             }
         } else {
             item {
-                SummaryCard(
-                    count = rides.size,
-                    totalKm = rides.sumOf { it.distanceKm },
-                    topSpeed = rides.maxOf { it.topSpeedKmh },
-                )
+                SummaryCard(remember(rides) { LifetimeStats.from(rides) })
             }
             item {
                 Row(
@@ -503,25 +532,40 @@ private fun HistoryContent(rides: List<RideRecord>, actions: DashActions, editab
 }
 
 @Composable
-private fun SummaryCard(count: Int, totalKm: Double, topSpeed: Int) {
+private fun SummaryCard(stats: LifetimeStats) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Rides", style = MaterialTheme.typography.labelMedium)
-                Text("$count", style = MaterialTheme.typography.headlineSmall)
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Rides", style = MaterialTheme.typography.labelMedium)
+                    Text("${stats.rides}", style = MaterialTheme.typography.headlineSmall)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Distance", style = MaterialTheme.typography.labelMedium)
+                    Text(String.format(Locale.ROOT, "%.1f km", stats.totalKm), style = MaterialTheme.typography.headlineSmall)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Top", style = MaterialTheme.typography.labelMedium)
+                    Text("${stats.topSpeedKmh}", style = MaterialTheme.typography.headlineSmall)
+                }
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Distance", style = MaterialTheme.typography.labelMedium)
-                Text(String.format(Locale.ROOT, "%.1f km", totalKm), style = MaterialTheme.typography.headlineSmall)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Top", style = MaterialTheme.typography.labelMedium)
-                Text("$topSpeed", style = MaterialTheme.typography.headlineSmall)
-            }
+            Text(
+                String.format(
+                    Locale.ROOT,
+                    "%s moving · ECO %.1f km · POWER %.1f km · %.2f km/%%",
+                    formatDuration(stats.movingSeconds),
+                    stats.ecoKm,
+                    stats.powerKm,
+                    stats.averageKmPerPercent,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

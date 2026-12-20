@@ -121,6 +121,22 @@ object DashCompose {
             rideSeconds = ride.movingSeconds,
             rideAverage = ride.averageSpeedKmh,
             rideTop = ride.topSpeedKmh,
+            elapsedSeconds = ride.elapsedSeconds,
+            paused = ride.paused,
+            best0to30 = ride.best0to30Seconds,
+            best0to60 = ride.best0to60Seconds,
+            ecoKm = ride.ecoKm,
+            powerKm = ride.powerKm,
+            ecoSeconds = ride.ecoSeconds,
+            powerSeconds = ride.powerSeconds,
+        )
+    }
+
+    @JvmStatic
+    fun setRangeInsight(kmPerPercent: Double, projectedRangeKm: Double) {
+        state = state.copy(
+            kmPerPercent = kmPerPercent,
+            projectedRangeKm = projectedRangeKm,
         )
     }
 

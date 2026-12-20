@@ -54,6 +54,8 @@ import java.util.concurrent.Executors;
 
 import dev.dashq.phone.core.RideSnapshot;
 import dev.dashq.phone.core.RideStateMachine;
+import dev.dashq.phone.core.RangeAnalytics;
+import dev.dashq.phone.core.RangeInsight;
 import dev.dashq.phone.core.SafeText;
 import dev.dashq.phone.data.RideHistoryStore;
 import dev.dashq.phone.data.RideRecord;
@@ -93,6 +95,7 @@ public final class BleController {
     private final Context context;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final RideStateMachine rideMachine = new RideStateMachine();
+    private final RangeAnalytics rangeAnalytics = new RangeAnalytics();
     private final ArrayDeque<WriteRequest> writeQueue = new ArrayDeque<>();
     private final ExecutorService logExecutor = Executors.newSingleThreadExecutor();
 
@@ -101,6 +104,10 @@ public final class BleController {
     private boolean wasRiding;
     private int rideStartBattery = -1;
     private int lastBatteryPct = -1;
+    private double lastDte = -1;
+    private int lastSpeed = -1;
+    private String lastLink = "Idle";
+    private long lastWidgetUpdateAt;
     private int overspeedLimit;
     private boolean overspeedActive;
     private int serviceIntervalKm;
@@ -212,8 +219,27 @@ public final class BleController {
     // ------------------------------------------------------------------ status
 
     private void setStatus(String text) {
+        lastLink = text;
         DashCompose.setLink(text);
         Log.i(TAG, text);
+        maybeUpdateWidget();
+    }
+
+    /** Keeps the home-screen widget in sync, at most once per second. */
+    private void maybeUpdateWidget() {
+        long now = System.currentTimeMillis();
+        if (now - lastWidgetUpdateAt < 1000) return;
+        lastWidgetUpdateAt = now;
+
+        context.getSharedPreferences(DashWidgetProvider.PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString("speed", lastSpeed >= 0 ? lastSpeed + " km/h" : "-- km/h")
+                .putString("battery", lastBatteryPct >= 0 ? "Battery " + lastBatteryPct + "%" : "Battery --")
+                .putString("range", lastDte >= 0
+                        ? String.format(Locale.ROOT, "Range %.1f km", lastDte) : "Range --")
+                .putString("link", lastLink)
+                .apply();
+        DashWidgetProvider.refresh(context);
     }
 
     private void setLink(String text) {
@@ -628,9 +654,15 @@ public final class BleController {
             DashCompose.applyFrame(frame);
             if (frame.dataId == IqubeFrame.DATA_BATTERY) {
                 lastBatteryPct = frame.battery;
+                lastDte = frame.range;
+                if (lastOdometer >= 0) {
+                    RangeInsight insight = rangeAnalytics.onFrame(lastOdometer, frame.battery, frame.range);
+                    DashCompose.setRangeInsight(insight.getKmPerPercent(), insight.getProjectedRangeKm());
+                }
             }
             if (frame.dataId == IqubeFrame.DATA_SPEED) {
                 lastOdometer = frame.odometer;
+                lastSpeed = frame.speed;
                 checkOverspeed(frame.speed);
                 updateService(frame.odometer);
 
@@ -640,6 +672,7 @@ public final class BleController {
                 DashCompose.applyRide(ride);
                 if (!wasRiding && ride.getActive()) {
                     rideStartBattery = lastBatteryPct;
+                    rangeAnalytics.reset(frame.odometer, lastBatteryPct);
                 } else if (wasRiding && !ride.getActive()) {
                     saveRide(ride);
                     rideMachine.reset();
@@ -648,6 +681,9 @@ public final class BleController {
                 }
                 lastRide = ride;
                 wasRiding = ride.getActive();
+
+                RangeInsight insight = rangeAnalytics.onFrame(frame.odometer, lastBatteryPct, lastDte);
+                DashCompose.setRangeInsight(insight.getKmPerPercent(), insight.getProjectedRangeKm());
             }
             if (frame.dataId == IqubeFrame.DATA_TRIP) {
                 if (lastTripA > 0.5 && frame.tripA < lastTripA - 0.5) {
@@ -659,6 +695,7 @@ public final class BleController {
                 lastTripA = frame.tripA;
                 lastTripB = frame.tripB;
             }
+            maybeUpdateWidget();
         });
     }
 

@@ -62,6 +62,18 @@ writes, and phone-side local features.
 - HUD stays on the cluster; instruction and ETA work.
 - Distance only when Google Maps includes it in the instruction text; pictogram mapping unverified.
 
+### Ride data, analytics and widgets
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Ride metrics in the UI | DONE | Distance, moving/elapsed time, avg, top, 0-30, 0-60, ECO/POWER km and time, paused chip |
+| Range / efficiency analytics | DONE | km per %, projected full-charge range from DTE |
+| Ride recording + history | DONE | Per-ride record, summary, accordion details, delete one, clear all |
+| CSV export / import | DONE | Through the system document picker |
+| Lifetime stats | DONE | Rides, distance, top, moving time, ECO/POWER, average km/% |
+| Home-screen widget | DONE | Speed, battery, range, link state |
+| Quick Settings tile | DONE | Connect / disconnect in the background |
+
 ### Tests
 
 19 unit tests: `IqubeFrameTest`, `NavigationPacketTest`, `NavTextTest`.
@@ -89,16 +101,6 @@ research ids.
 
 | Rank | # | Feature | What it does | Depends on |
 | --- | --- | --- | --- | --- |
-| E1 | 13 | Cluster identity card | Show SKU, part revision, firmware, device name, old/new protocol | nothing |
-| E2 | 11 | Overspeed alert | Notification when speed passes a configurable threshold | speed frame |
-| E3 | 12 | Service reminder | "Service due in X km / Y days" from odometer + interval | odometer |
-| E4 | 6 | Trip A/B display + reset detection | Show trip values, detect a reset | `0x19` |
-| E5 | 2 | Correct metrics | Moving-time average speed, top speed, stopped time | ride state |
-| E6 | 3 | 0-30 / 0-60 stopwatch | Clean acceleration timers with best-ever | speed frame |
-| E7 | 4 | ECO/POWER split | Distance and time per mode, per-mode top speed | mode + odometer |
-| E8 | 5 | Range / efficiency analytics | km per %, projected full range, DTE comparison | battery + odometer |
-| E9 | 8 | Live ride snapshot | One model feeding UI, notification and widget | all frames |
-| E10 | 9 | CSV/JSON export | Export rides and raw captures | ride records |
 | E11 | 19 | Parking location text | Send the parked address to the cluster (`5B 5C`) | location permission |
 | E12 | 21 | Custom text / destination reached | Short text lines to the cluster (`5B 4C`, `5B 63`) | cluster write |
 
@@ -106,24 +108,21 @@ research ids.
 
 | Rank | # | Feature | What it does | Depends on |
 | --- | --- | --- | --- | --- |
-| M1 | 14 | Foreground BLE service | Keeps BLE, heartbeat and recording alive in the background | connection layer |
-| M2 | 1 | Ride recorder + history | Per-ride record with all metrics | E5-E9 |
-| M3 | 7 | Ignition-aware segmentation | Auto start/pause/resume/end, 15-minute rule | ride recorder |
-| M4 | 10 | Lifetime stats | Totals, bests, per-month filters | ride history |
-| M5 | 15 | Widget / Quick Settings tile | Battery and range at a glance | E9 |
 | M6 | 16 | Local geofence alerts | Enter/exit alerts from phone GPS | location permission |
 | M7 | 17 | Crash / fall detection | Impact detection, countdown, local notify or dialer | accelerometer |
 | M8 | 20 | Climate/weather text | Short weather text to cluster (`5B 5D`) | weather source |
 | M9 | 22 | Trip reset / select | Reset or switch Trip A/B from the app (`5A F1`) | cluster write, medium risk |
 
+Completed and moved to section 1: E1-E10, M1-M5.
+
 ### Recommended build order
 
 ```
-Phase 1 (quick wins):    E1 -> E2 -> E3 -> E4
-Phase 2 (enabler):       M1 foreground service
-Phase 3 (core recorder): E9 -> E5 -> E6 -> E7 -> E8 -> M2 -> M3 -> E10 -> M4
-Phase 4 (extras):        M5 -> M6 -> M7 -> E11 -> E12 -> M8 -> M9
+E11 -> E12 -> M6 -> M7 -> M8 -> M9
 ```
+
+Ride capture with the scooter is still pending; it settles Trip B's offset and the
+`0x10` bit meanings.
 
 ### Removed from the active list
 
