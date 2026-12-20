@@ -16,9 +16,10 @@ data class LifetimeStats(
             if (rides.isEmpty()) return LifetimeStats()
 
             val totalKm = rides.sumOf { it.distanceKm }
-            val batteryDrop = rides
-                .filter { it.batteryStart >= 0 && it.batteryEnd >= 0 }
-                .sumOf { (it.batteryStart - it.batteryEnd).coerceAtLeast(0) }
+            val batteryDrop =
+                rides
+                    .filter { it.batteryStart >= 0 && it.batteryEnd >= 0 }
+                    .sumOf { (it.batteryStart - it.batteryEnd).coerceAtLeast(0) }
 
             return LifetimeStats(
                 rides = rides.size,

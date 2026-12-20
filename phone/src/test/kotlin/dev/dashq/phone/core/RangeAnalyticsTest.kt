@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RangeAnalyticsTest {
-
     @Test
     fun firstFrameOnlyProjectsFromDte() {
         val insight = RangeAnalytics().onFrame(odometerKm = 100.0, battery = 80, dteKm = 64.0)

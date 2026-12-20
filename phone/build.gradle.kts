@@ -29,6 +29,12 @@ android {
     buildFeatures {
         compose = true
     }
+
+    lint {
+        baseline = file("lint-baseline.xml")
+        checkDependencies = false
+        abortOnError = true
+    }
 }
 
 dependencies {

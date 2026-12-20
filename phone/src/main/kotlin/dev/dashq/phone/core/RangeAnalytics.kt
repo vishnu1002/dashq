@@ -14,30 +14,38 @@ data class RangeInsight(
  * - projected full range = DTE * 100 / battery
  */
 class RangeAnalytics {
-
     private var startOdometerKm = -1.0
     private var startBattery = -1
 
-    fun reset(odometerKm: Double, battery: Int) {
+    fun reset(
+        odometerKm: Double,
+        battery: Int,
+    ) {
         startOdometerKm = odometerKm
         startBattery = battery
     }
 
-    fun onFrame(odometerKm: Double, battery: Int, dteKm: Double): RangeInsight {
+    fun onFrame(
+        odometerKm: Double,
+        battery: Int,
+        dteKm: Double,
+    ): RangeInsight {
         if (startBattery < 0) reset(odometerKm, battery)
 
         val drop = startBattery - battery
-        val kmPerPercent = if (drop > 0 && odometerKm >= startOdometerKm) {
-            (odometerKm - startOdometerKm) / drop
-        } else {
-            -1.0
-        }
+        val kmPerPercent =
+            if (drop > 0 && odometerKm >= startOdometerKm) {
+                (odometerKm - startOdometerKm) / drop
+            } else {
+                -1.0
+            }
 
-        val projected = if (battery in 1..100 && dteKm >= 0) {
-            dteKm * 100.0 / battery
-        } else {
-            -1.0
-        }
+        val projected =
+            if (battery in 1..100 && dteKm >= 0) {
+                dteKm * 100.0 / battery
+            } else {
+                -1.0
+            }
 
         return RangeInsight(
             kmPerPercent = kmPerPercent,

@@ -15,7 +15,9 @@ adb install -r phone\build\outputs\apk\debug\phone-debug.apk
 
 - Single test class: `.\gradlew.bat :phone:testDebugUnitTest --tests "dev.dashq.phone.IqubeFrameTest"` (append `.methodName` for one test).
 - `phone/build.gradle.kts` uses `compileSdk = 37`; AGP 9.1 warns it was tested only through 36.1, yet the build succeeds.
-- No CI, lint, or formatter is configured. Verification is unit tests plus `assembleDebug`.
+- Checks: Spotless (ktlint + google-java-format, ratcheted to `origin/main`), Android Lint with `phone/lint-baseline.xml`, and JVM unit tests.
+- Verify locally: `.\gradlew.bat spotlessCheck :phone:lintDebug :phone:testDebugUnitTest`; auto-format with `.\gradlew.bat spotlessApply`.
+- CI runs the same checks in `.github/workflows/checks.yml`.
 - Tests are JVM-only under `src/test/java` and `src/test/kotlin`; there are no instrumented or Compose UI tests set up.
 
 ## Architecture

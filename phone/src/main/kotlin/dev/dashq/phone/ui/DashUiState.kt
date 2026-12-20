@@ -44,18 +44,32 @@ data class DashUiState(
 /** Callbacks from the Compose UI into the BLE activity. */
 interface DashActions {
     fun connect()
+
     fun disconnect()
+
     fun clearLog()
+
     fun mark()
+
     fun sendRiderName(name: String)
+
     fun openNotificationAccess()
+
     fun setDebugLogs(enabled: Boolean)
+
     fun setOverspeedLimit(kmh: Int)
+
     fun setServiceInterval(km: Int)
+
     fun resetService()
+
     fun setDemoActive(active: Boolean)
+
     fun deleteRide(startedAt: Long)
+
     fun clearRides()
+
     fun exportRides(uri: Uri)
+
     fun importRides(uri: Uri)
 }

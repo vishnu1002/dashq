@@ -17,14 +17,16 @@ import kotlin.math.sin
  * The activity pushes state in through the static setters; the UI observes it.
  */
 object DashCompose {
-
     private const val MAX_RAW_LINES = 200
 
     private var state by mutableStateOf(DashUiState())
     private var preDemoState: DashUiState? = null
 
     @JvmStatic
-    fun setContent(activity: ComponentActivity, actions: DashActions) {
+    fun setContent(
+        activity: ComponentActivity,
+        actions: DashActions,
+    ) {
         activity.setContent {
             DashTheme {
                 DashScreen(state, actions)
@@ -65,79 +67,106 @@ object DashCompose {
         val rideSeconds = tick / 4L
         val rideKm = tick * 0.015
 
-        state = state.copy(
-            speed = speed,
-            battery = battery,
-            range = range,
-            odometer = odometer,
-            trip = String.format(Locale.ROOT, "%.1f km (mode %d)", rideKm, (tick / 40) % 2),
-            mode = if ((tick / 25) % 2 == 0) "ECO" else "POWER",
-            ignition = true,
-            rideKm = rideKm,
-            rideSeconds = rideSeconds,
-            rideAverage = 24.0 + sin(phase / 2.0) * 3,
-            rideTop = maxOf(state.rideTop, speed),
-        )
+        state =
+            state.copy(
+                speed = speed,
+                battery = battery,
+                range = range,
+                odometer = odometer,
+                trip = String.format(Locale.ROOT, "%.1f km (mode %d)", rideKm, (tick / 40) % 2),
+                mode = if ((tick / 25) % 2 == 0) "ECO" else "POWER",
+                ignition = true,
+                rideKm = rideKm,
+                rideSeconds = rideSeconds,
+                rideAverage = 24.0 + sin(phase / 2.0) * 3,
+                rideTop = maxOf(state.rideTop, speed),
+            )
     }
 
     @JvmStatic
     fun applyFrame(frame: IqubeFrame) {
         if (state.demoActive) return
         val current = state
-        state = when (frame.dataId) {
-            IqubeFrame.DATA_SPEED -> current.copy(
-                speed = frame.speed,
-                odometer = frame.odometer,
-                mode = frame.mode,
-                ignition = frame.ignitionOn,
-                trip = String.format(Locale.ROOT, "%.1f km (mode %d)", frame.trip, frame.tripMode),
-            )
-            IqubeFrame.DATA_BATTERY -> current.copy(
-                battery = frame.battery,
-                range = frame.range,
-            )
-            IqubeFrame.DATA_TRIP -> current.copy(
-                trip = String.format(Locale.ROOT, "A %.1f / B %.1f km", frame.tripA, frame.tripB),
-            )
-            IqubeFrame.DATA_SKU -> current.copy(
-                clusterSku = frame.sku,
-                clusterRevision = frame.partRevision,
-            )
-            IqubeFrame.DATA_VERSION -> current.copy(
-                clusterVersion = frame.version,
-            )
-            IqubeFrame.DATA_NAME -> current.copy(
-                clusterName = frame.deviceName,
-            )
-            else -> current
-        }
+        state =
+            when (frame.dataId) {
+                IqubeFrame.DATA_SPEED -> {
+                    current.copy(
+                        speed = frame.speed,
+                        odometer = frame.odometer,
+                        mode = frame.mode,
+                        ignition = frame.ignitionOn,
+                        trip = String.format(Locale.ROOT, "%.1f km (mode %d)", frame.trip, frame.tripMode),
+                    )
+                }
+
+                IqubeFrame.DATA_BATTERY -> {
+                    current.copy(
+                        battery = frame.battery,
+                        range = frame.range,
+                    )
+                }
+
+                IqubeFrame.DATA_TRIP -> {
+                    current.copy(
+                        trip = String.format(Locale.ROOT, "A %.1f / B %.1f km", frame.tripA, frame.tripB),
+                    )
+                }
+
+                IqubeFrame.DATA_SKU -> {
+                    current.copy(
+                        clusterSku = frame.sku,
+                        clusterRevision = frame.partRevision,
+                    )
+                }
+
+                IqubeFrame.DATA_VERSION -> {
+                    current.copy(
+                        clusterVersion = frame.version,
+                    )
+                }
+
+                IqubeFrame.DATA_NAME -> {
+                    current.copy(
+                        clusterName = frame.deviceName,
+                    )
+                }
+
+                else -> {
+                    current
+                }
+            }
     }
 
     @JvmStatic
     fun applyRide(ride: RideSnapshot) {
         if (state.demoActive) return
-        state = state.copy(
-            rideKm = ride.distanceKm,
-            rideSeconds = ride.movingSeconds,
-            rideAverage = ride.averageSpeedKmh,
-            rideTop = ride.topSpeedKmh,
-            elapsedSeconds = ride.elapsedSeconds,
-            paused = ride.paused,
-            best0to30 = ride.best0to30Seconds,
-            best0to60 = ride.best0to60Seconds,
-            ecoKm = ride.ecoKm,
-            powerKm = ride.powerKm,
-            ecoSeconds = ride.ecoSeconds,
-            powerSeconds = ride.powerSeconds,
-        )
+        state =
+            state.copy(
+                rideKm = ride.distanceKm,
+                rideSeconds = ride.movingSeconds,
+                rideAverage = ride.averageSpeedKmh,
+                rideTop = ride.topSpeedKmh,
+                elapsedSeconds = ride.elapsedSeconds,
+                paused = ride.paused,
+                best0to30 = ride.best0to30Seconds,
+                best0to60 = ride.best0to60Seconds,
+                ecoKm = ride.ecoKm,
+                powerKm = ride.powerKm,
+                ecoSeconds = ride.ecoSeconds,
+                powerSeconds = ride.powerSeconds,
+            )
     }
 
     @JvmStatic
-    fun setRangeInsight(kmPerPercent: Double, projectedRangeKm: Double) {
-        state = state.copy(
-            kmPerPercent = kmPerPercent,
-            projectedRangeKm = projectedRangeKm,
-        )
+    fun setRangeInsight(
+        kmPerPercent: Double,
+        projectedRangeKm: Double,
+    ) {
+        state =
+            state.copy(
+                kmPerPercent = kmPerPercent,
+                projectedRangeKm = projectedRangeKm,
+            )
     }
 
     @JvmStatic

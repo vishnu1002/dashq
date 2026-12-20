@@ -1,8 +1,8 @@
 package dev.dashq.phone.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,12 +24,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -125,16 +125,17 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
                     actions = actions,
                     editable = !state.demoActive,
                 )
+
                 TAB_SETTINGS -> SettingsContent(state, actions)
+
                 else -> DashboardContent(state, actions)
             }
         }
     }
 }
 
-private fun isBusy(link: String): Boolean =
-    link.contains("Waiting", true) || link.contains("Connecting", true) ||
-        link.contains("Scanning", true) || link.contains("Pairing", true)
+private fun isBusy(link: String): Boolean = link.contains("Waiting", true) || link.contains("Connecting", true) ||
+    link.contains("Scanning", true) || link.contains("Pairing", true)
 
 /**
  * A single floating pill with the three tabs. No bar or background layer behind it.
@@ -169,8 +170,11 @@ private fun FloatingNavigation(selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 private fun NavPillItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
     val background = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
-    val foreground = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-    else MaterialTheme.colorScheme.onSurfaceVariant
+    val foreground = if (selected) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
     val context = LocalContext.current
 
     Column(
@@ -243,8 +247,10 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
             when {
                 state.kmPerPercent >= 0 ->
                     String.format(Locale.ROOT, "%.2f km/%% · full %.0f km", state.kmPerPercent, state.projectedRangeKm)
+
                 state.projectedRangeKm >= 0 ->
                     String.format(Locale.ROOT, "full range ~%.0f km", state.projectedRangeKm)
+
                 else -> "--"
             },
             Modifier.fillMaxWidth(),
@@ -867,11 +873,9 @@ private fun RawLog(lines: List<String>) {
     }
 }
 
-private fun formatDate(millis: Long): String =
-    SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault()).format(Date(millis))
+private fun formatDate(millis: Long): String = SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault()).format(Date(millis))
 
-private fun formatShortDate(millis: Long): String =
-    SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(millis))
+private fun formatShortDate(millis: Long): String = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(millis))
 
 private fun formatDuration(seconds: Long): String {
     val minutes = seconds / 60

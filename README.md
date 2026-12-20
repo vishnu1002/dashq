@@ -29,6 +29,20 @@ adb install -r phone\build\outputs\apk\debug\phone-debug.apk
 
 Run the tests before installing - the AGENTS instructions require it.
 
+## Checks
+
+```powershell
+.\gradlew.bat spotlessApply        # format Kotlin/Java/misc files
+.\gradlew.bat spotlessCheck :phone:lintDebug :phone:testDebugUnitTest
+```
+
+- **Spotless** with ktlint and google-java-format; it ratchets to files changed since `origin/main`, so it stays fast.
+- **Android Lint** with `phone/lint-baseline.xml` for pre-existing issues.
+- **Unit tests** (91 JVM tests).
+- CI runs the same three checks from `.github/workflows/checks.yml`.
+
+Gradle caching, parallel builds and the configuration cache are enabled in `gradle.properties`.
+
 ## Layout
 
 ```
