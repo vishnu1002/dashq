@@ -29,6 +29,15 @@ adb install -r phone\build\outputs\apk\debug\phone-debug.apk
 
 Run the tests before installing - the AGENTS instructions require it.
 
+For a release build (R8 + resource shrinking):
+
+```powershell
+.\gradlew.bat :phone:assembleRelease
+# phone\build\outputs\apk\release\phone-release-unsigned.apk   (~1.4 MB)
+```
+
+The release APK is unsigned; sign it with your keystore (`apksigner sign ...`) before installing. R8 is enabled, so smoke-test a signed release on the phone after changing dependencies or reflection-heavy code.
+
 ## Checks
 
 ```powershell

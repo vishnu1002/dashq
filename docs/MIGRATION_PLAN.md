@@ -152,7 +152,7 @@ See `STATUS.md` section 3 for the full feature descriptions.
 | --- | --- | --- | --- |
 | P6-1 | Dark/light and dynamic-color check on device | P4-1 | Not started |
 | P6-2 | Performance pass: cold start, recomposition, frame time | P4-6 | Not started |
-| P6-3 | APK size budget check | P4-6 | Not started |
+| P6-3 | APK size budget check | P4-6 | Done |
 | P6-4 | Accessibility: contrast, font scale, TalkBack | P4-6 | Not started |
 | P6-5 | Release signing + versioned build | P6-1..P6-4 | Not started |
 
@@ -206,7 +206,7 @@ immutable state, `derivedStateOf` where useful, R8 with the Compose defaults.
 
 ## 7. Progress
 
-Tasks: 11 done of 46 total.
+Tasks: 12 done of 46 total.
 
 | Phase | Tasks | Done | Status |
 | --- | --- | --- | --- |
@@ -216,7 +216,7 @@ Tasks: 11 done of 46 total.
 | P3 Core to Kotlin | 6 | 3 | In progress |
 | P4 UI migration | 6 | 1 | In progress |
 | P5 Features | 11 | 0 | Not started |
-| P6 Polish/release | 5 | 0 | Not started |
+| P6 Polish/release | 5 | 1 | In progress |
 
 ---
 
