@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.dashq.phone.data.RideRecord
+import dev.dashq.phone.data.sampleRides
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -115,7 +116,11 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                TAB_HISTORY -> HistoryContent(state.rides, actions)
+                TAB_HISTORY -> HistoryContent(
+                    rides = if (state.demoActive) remember { sampleRides() } else state.rides,
+                    actions = actions,
+                    editable = !state.demoActive,
+                )
                 TAB_SETTINGS -> SettingsContent(state, actions)
                 else -> DashboardContent(state, actions)
             }
@@ -393,7 +398,7 @@ private fun RideCard(km: Double, seconds: Long, average: Double, top: Int) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HistoryContent(rides: List<RideRecord>, actions: DashActions) {
+private fun HistoryContent(rides: List<RideRecord>, actions: DashActions, editable: Boolean) {
     if (rides.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("No rides yet", style = MaterialTheme.typography.bodyLarge)
@@ -425,8 +430,10 @@ private fun HistoryContent(rides: List<RideRecord>, actions: DashActions) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Recent rides", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = { tap { confirmClear = true } }) {
-                    Text("Clear all")
+                if (editable) {
+                    TextButton(onClick = { tap { confirmClear = true } }) {
+                        Text("Clear all")
+                    }
                 }
             }
         }
@@ -439,9 +446,13 @@ private fun HistoryContent(rides: List<RideRecord>, actions: DashActions) {
         ModalBottomSheet(onDismissRequest = { selected = null }) {
             RideDetail(
                 ride = ride,
-                onDelete = {
-                    tap { actions.deleteRide(ride.startedAt) }
-                    selected = null
+                onDelete = if (editable) {
+                    {
+                        tap { actions.deleteRide(ride.startedAt) }
+                        selected = null
+                    }
+                } else {
+                    null
                 },
             )
         }
@@ -532,7 +543,7 @@ private fun RideHistoryCard(ride: RideRecord, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RideDetail(ride: RideRecord, onDelete: () -> Unit) {
+private fun RideDetail(ride: RideRecord, onDelete: (() -> Unit)?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -554,14 +565,16 @@ private fun RideDetail(ride: RideRecord, onDelete: () -> Unit) {
         )
 
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = onDelete,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.error,
-            ),
-        ) {
-            Text("Delete this ride")
+        if (onDelete != null) {
+            OutlinedButton(
+                onClick = onDelete,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+            ) {
+                Text("Delete this ride")
+            }
         }
         Spacer(modifier = Modifier.height(24.dp))
     }
