@@ -24,27 +24,42 @@ class IqubeFrame private constructor(
 ) {
     // 0x10
     @JvmField var speed = 0
+
     @JvmField var odometer = 0.0
+
     @JvmField var mode = ""
+
     @JvmField var ignitionOn = false
+
     @JvmField var trip = 0.0
+
     @JvmField var tripMode = 0
 
     // 0x13
     @JvmField var battery = 0
+
     @JvmField var range = 0.0
+
     @JvmField var flag5 = 0
 
     // 0x19
     @JvmField var tripA = 0.0
+
     @JvmField var tripB = 0.0
+
+    @JvmField var tripSelected = 0
 
     // 0x11
     @JvmField var dndState = 0
+
     @JvmField var callMuteState = 0
+
     @JvmField var lockState = 0
+
     @JvmField var trunkState = 0
+
     @JvmField var incomingCallState = 0
+
     @JvmField var b4 = 0
 
     // 0x7D
@@ -55,27 +70,48 @@ class IqubeFrame private constructor(
 
     // 0x9D / 0x6D
     @JvmField var versionHex = ""
+
     @JvmField var version = ""
+
     @JvmField var sku = ""
+
     @JvmField var partRevision = 0
 
     fun summary(): String = when (dataId) {
         DATA_SPEED -> String.format(
             Locale.ROOT,
             "0x10 speed=%d km/h odo=%.1f km mode=%s IG=%s trip=%.1f km tripMode=%d",
-            speed, odometer, mode, if (ignitionOn) "ON" else "OFF", trip, tripMode,
+            speed,
+            odometer,
+            mode,
+            if (ignitionOn) "ON" else "OFF",
+            trip,
+            tripMode,
         )
+
         DATA_BATTERY -> String.format(Locale.ROOT, "0x13 battery=%d%% range=%.1f km flag5=%d", battery, range, flag5)
+
         DATA_TRIP -> String.format(Locale.ROOT, "0x19 tripA=%.1f km tripB=%.1f km", tripA, tripB)
+
         DATA_EXTRA -> String.format(
             Locale.ROOT,
             "0x11 b4=%d dnd=%d mute=%d lock=%d trunk=%d call=%d",
-            b4, dndState, callMuteState, lockState, trunkState, incomingCallState,
+            b4,
+            dndState,
+            callMuteState,
+            lockState,
+            trunkState,
+            incomingCallState,
         )
+
         DATA_SKU -> String.format(Locale.ROOT, "0x6D sku=%s partRev=%d", sku, partRevision)
+
         DATA_NAME -> "0x7D name=$deviceName"
+
         DATA_CHALLENGE -> "0xF2 challenge $challengeHex"
+
         DATA_VERSION -> "0x9D cluster version frame"
+
         else -> String.format(Locale.ROOT, "0x%02X", dataId)
     }
 
@@ -135,6 +171,7 @@ class IqubeFrame private constructor(
                 DATA_TRIP -> {
                     f.tripA = (((b[3].toInt() and 0xFF) shl 8) or (b[4].toInt() and 0xFF)) / 10.0
                     f.tripB = (((b[9].toInt() and 0xFF) shl 8) or (b[10].toInt() and 0xFF)) / 10.0
+                    f.tripSelected = b[2].toInt() and 0xFF
                 }
 
                 DATA_EXTRA -> {

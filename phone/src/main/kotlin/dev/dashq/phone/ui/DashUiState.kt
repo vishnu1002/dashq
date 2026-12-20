@@ -13,7 +13,9 @@ data class DashUiState(
     val battery: Int = -1,
     val range: Double = -1.0,
     val odometer: Double = -1.0,
-    val trip: String = "--",
+    val tripA: Double = 0.0,
+    val tripB: Double = 0.0,
+    val tripSelected: Int = 1,
     val mode: String = "--",
     val ignition: Boolean? = null,
     val rideKm: Double = 0.0,
@@ -69,6 +71,7 @@ interface DashActions {
     fun resetService()
 
     fun setDemoActive(active: Boolean)
+    fun resetTrip(trip: Int)
 
     fun deleteRide(startedAt: Long)
 

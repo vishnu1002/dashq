@@ -122,6 +122,7 @@ private class FakeActions : DashActions {
     override fun setServiceInterval(km: Int) = Unit
     override fun resetService() = Unit
     override fun setDemoActive(active: Boolean) = Unit
+    override fun resetTrip(trip: Int) = Unit
     override fun deleteRide(startedAt: Long) = Unit
     override fun clearRides() = Unit
     override fun exportRides(uri: Uri) = Unit

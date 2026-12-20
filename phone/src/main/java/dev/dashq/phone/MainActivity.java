@@ -152,6 +152,11 @@ public class MainActivity extends ComponentActivity implements DashActions {
   }
 
   @Override
+  public void resetTrip(int trip) {
+    BleController.get(this).resetTrip(trip);
+  }
+
+  @Override
   public void deleteRide(long startedAt) {
     BleController.get(this).deleteRide(startedAt);
   }

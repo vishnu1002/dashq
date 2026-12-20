@@ -474,6 +474,45 @@ public final class BleController {
     toast("Marked " + stamp);
   }
 
+  /**
+   * Resets Trip A (1) or Trip B (2) on the cluster.
+   *
+   * <p>Mirrors BluetoothUtil.createVehicleDataArray(tripValue, isReset = true) from the TVS app: 5A
+   * F1 00 FF 00 02 00 00 00 dd mm yy trip 00 01 00 00 00 00 FF.
+   */
+  public void resetTrip(int trip) {
+    Calendar calendar = Calendar.getInstance();
+    byte day = (byte) calendar.get(Calendar.DAY_OF_MONTH);
+    byte month = (byte) (calendar.get(Calendar.MONTH) + 1);
+    byte year = (byte) Integer.parseInt(String.valueOf(calendar.get(Calendar.YEAR)).substring(2));
+    byte value = (byte) trip;
+
+    byte[] packet =
+        new byte[] {
+          (byte) 0x5A,
+          (byte) 0xF1,
+          0x00,
+          (byte) 0xFF,
+          0x00,
+          0x02,
+          0x00,
+          0x00,
+          0x00,
+          day,
+          month,
+          year,
+          value,
+          0x00,
+          0x01,
+          0x00,
+          0x00,
+          0x00,
+          0x00,
+          (byte) 0xFF
+        };
+    writeToScooter(packet, "reset trip " + (trip == 2 ? "B" : "A"));
+  }
+
   public void deleteRide(long startedAt) {
     rideStore.delete(startedAt);
     DashCompose.setRides(rideStore.load());

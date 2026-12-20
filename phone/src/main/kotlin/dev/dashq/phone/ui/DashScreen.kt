@@ -4,8 +4,11 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,15 +33,27 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -56,6 +71,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,7 +86,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -252,31 +272,35 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SpeedHero(speed = state.speed, battery = state.battery)
+        SpeedHero(speed = state.speed)
+        BatteryCard(battery = state.battery, range = state.range)
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard(
-                "Range",
-                if (state.range >= 0) String.format(Locale.ROOT, "%.1f km", state.range) else "--",
-                Modifier.weight(1f),
-            )
             StatCard(
                 "Odometer",
                 if (state.odometer >= 0) String.format(Locale.ROOT, "%.1f km", state.odometer) else "--",
                 Modifier.weight(1f),
+                icon = Icons.Rounded.Place,
             )
+            StatCard("Mode", state.mode, Modifier.weight(1f), icon = Icons.Rounded.Star)
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard("Trip", state.trip, Modifier.weight(1f))
-            StatCard("Mode", state.mode, Modifier.weight(1f))
+            StatCard(
+                "Ignition",
+                state.ignition?.let { if (it) "ON" else "OFF" } ?: "--",
+                Modifier.weight(1f),
+                icon = Icons.Rounded.Lock,
+            )
+            StatCard(
+                "Service",
+                serviceText(state.serviceRemainingKm),
+                Modifier.weight(1f),
+                icon = Icons.Rounded.Build,
+            )
         }
 
-        StatCard(
-            "Ignition",
-            state.ignition?.let { if (it) "ON" else "OFF" } ?: "--",
-            Modifier.fillMaxWidth(),
-        )
+        TripSegments(tripA = state.tripA, tripB = state.tripB, onReset = actions::resetTrip)
 
         RideCard(state)
 
@@ -292,23 +316,23 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
                 else -> "--"
             },
             Modifier.fillMaxWidth(),
+            icon = Icons.Rounded.ThumbUp,
         )
 
         ConnectionCard(state = state, actions = actions)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard("Service", serviceText(state.serviceRemainingKm), Modifier.weight(1f))
-            StatCard(
-                "Speed limit",
-                if (state.overspeedLimit > 0) "${state.overspeedLimit} km/h" else "off",
-                Modifier.weight(1f),
-            )
-        }
+        StatCard(
+            "Speed limit",
+            if (state.overspeedLimit > 0) "${state.overspeedLimit} km/h" else "off",
+            Modifier.fillMaxWidth(),
+            icon = Icons.Rounded.Warning,
+        )
 
         StatCard(
             "Cluster",
             "${state.clusterName}\nSKU ${state.clusterSku} · rev ${if (state.clusterRevision >= 0) state.clusterRevision else "--"}\nFW ${state.clusterVersion}",
             Modifier.fillMaxWidth(),
+            icon = Icons.Rounded.Settings,
         )
 
         if (state.lastEvent.isNotEmpty()) {
@@ -332,6 +356,8 @@ private fun DashboardContent(state: DashUiState, actions: DashActions) {
                 modifier = Modifier.weight(1f),
             )
             Button(onClick = { tap { actions.sendRiderName(riderName) } }) {
+                Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text("Send")
             }
         }
@@ -374,9 +400,13 @@ private fun ConnectionCard(state: DashUiState, actions: DashActions) {
             ) {
                 val tap = rememberTap()
                 Button(onClick = { tap { actions.connect() } }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text("Connect")
                 }
                 TextButton(onClick = { tap { actions.disconnect() } }) {
+                    Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text("Disconnect")
                 }
             }
@@ -384,50 +414,171 @@ private fun ConnectionCard(state: DashUiState, actions: DashActions) {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SpeedHero(speed: Int, battery: Int) {
+private fun SpeedHero(speed: Int) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(22.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (speed < 0) "--" else speed.toString(),
-                    fontSize = 84.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text("km/h", style = MaterialTheme.typography.labelLarge)
-                if (speed >= 0) {
-                    LinearWavyProgressIndicator(
-                        progress = { (speed / 80f).coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 10.dp),
-                    )
-                }
-            }
-            BatteryDial(battery)
+        Column(modifier = Modifier.padding(22.dp)) {
+            Text(
+                text = if (speed < 0) "--" else speed.toString(),
+                fontSize = 84.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text("km/h", style = MaterialTheme.typography.labelLarge)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BatteryDial(battery: Int) {
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(92.dp)) {
-        CircularWavyProgressIndicator(
-            progress = { if (battery < 0) 0f else (battery / 100f).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxSize(),
-            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+private fun BatteryCard(battery: Int, range: Double) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                BatteryGlyph(level = battery)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Battery", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        text = if (battery < 0) "--" else "$battery%",
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Range", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        text = if (range >= 0) String.format(Locale.ROOT, "%.1f km", range) else "--",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
+            LinearWavyProgressIndicator(
+                progress = { if (battery < 0) 0f else (battery / 100f).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BatteryGlyph(level: Int) {
+    val color = MaterialTheme.colorScheme.primary
+    Canvas(modifier = Modifier.size(width = 34.dp, height = 18.dp)) {
+        val stroke = 2.dp.toPx()
+        val bodyWidth = size.width * 0.86f
+        drawRoundRect(
+            color = color,
+            size = Size(bodyWidth, size.height),
+            cornerRadius = CornerRadius(size.height / 4),
+            style = Stroke(stroke),
         )
-        Text(
-            text = if (battery < 0) "--" else "$battery%",
-            style = MaterialTheme.typography.titleMedium,
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(bodyWidth + 1.dp.toPx(), size.height * 0.3f),
+            size = Size(size.width - bodyWidth - 1.dp.toPx(), size.height * 0.4f),
+            cornerRadius = CornerRadius(1.dp.toPx()),
         )
+        if (level > 0) {
+            val inset = stroke * 1.5f
+            val fillWidth = (bodyWidth - inset * 2) * (level.coerceIn(0, 100) / 100f)
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(inset, inset),
+                size = Size(fillWidth, size.height - inset * 2),
+                cornerRadius = CornerRadius(1.dp.toPx()),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TripSegments(tripA: Double, tripB: Double, onReset: (Int) -> Unit) {
+    var selected by rememberSaveable { mutableStateOf(1) }
+    var pendingReset by remember { mutableStateOf(0) }
+    val value = if (selected == 2) tripB else tripA
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Trip", style = MaterialTheme.typography.labelMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TripSegment("Trip A", tripA, selected == 1, Modifier.weight(1f), { selected = 1 }, { pendingReset = 1 })
+                TripSegment("Trip B", tripB, selected == 2, Modifier.weight(1f), { selected = 2 }, { pendingReset = 2 })
+            }
+            Text(String.format(Locale.ROOT, "%.1f km", value), style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Long-press a trip to reset it",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
+    if (pendingReset != 0) {
+        AlertDialog(
+            onDismissRequest = { pendingReset = 0 },
+            title = { Text("Reset Trip ${if (pendingReset == 2) "B" else "A"}?") },
+            text = { Text("This sends a reset command to the scooter's cluster.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onReset(pendingReset)
+                    pendingReset = 0
+                }) { Text("Reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingReset = 0 }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TripSegment(
+    label: String,
+    km: Double,
+    selected: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    Surface(
+        modifier = modifier.combinedClickable(
+            onClick = {
+                Haptics.tick(context)
+                onClick()
+            },
+            onLongClick = {
+                Haptics.tick(context)
+                onLongClick()
+            },
+        ),
+        shape = RoundedCornerShape(50),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            Text(
+                String.format(Locale.ROOT, "%.1f km", km),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -751,6 +902,8 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
                     modifier = Modifier.weight(1f),
                 )
                 Button(onClick = { tap { actions.setOverspeedLimit(overspeedText.toIntOrNull() ?: 0) } }) {
+                    Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text("Save")
                 }
             }
@@ -773,6 +926,8 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
                     modifier = Modifier.weight(1f),
                 )
                 Button(onClick = { tap { intervalText.toIntOrNull()?.let(actions::setServiceInterval) } }) {
+                    Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text("Save")
                 }
             }
@@ -780,6 +935,8 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
                 onClick = { tap { actions.resetService() } },
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                Icon(Icons.Rounded.Build, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text("Reset service")
             }
             Text(
@@ -794,6 +951,8 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
                 onClick = { tap { actions.openNotificationAccess() } },
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                Icon(Icons.Rounded.Notifications, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text("Notification access")
             }
             Text(
@@ -815,6 +974,8 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
                     onClick = { tap { actions.setDemoActive(false) } },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
+                    Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text("Stop demo")
                 }
             } else {
@@ -822,6 +983,8 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
                     onClick = { tap { showDemoDialog = true } },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text("Demo")
                 }
             }
@@ -854,8 +1017,16 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
         if (state.debugLogs) {
             SettingsSection("Log console") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { tap { actions.mark() } }) { Text("Mark") }
-                    OutlinedButton(onClick = { tap { actions.clearLog() } }) { Text("Clear") }
+                    Button(onClick = { tap { actions.mark() } }) {
+                        Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Mark")
+                    }
+                    OutlinedButton(onClick = { tap { actions.clearLog() } }) {
+                        Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Clear")
+                    }
                 }
                 RawLog(state.rawLines)
             }
@@ -898,10 +1069,28 @@ private fun SettingSwitch(
 }
 
 @Composable
-private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+private fun StatCard(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
     Card(modifier = modifier) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Text(label, style = MaterialTheme.typography.labelMedium)
+            }
             Text(
                 value,
                 style = MaterialTheme.typography.titleLarge,

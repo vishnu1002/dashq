@@ -74,7 +74,9 @@ object DashCompose {
                 battery = battery,
                 range = range,
                 odometer = odometer,
-                trip = String.format(Locale.ROOT, "%.1f km (mode %d)", rideKm, (tick / 40) % 2),
+                tripA = rideKm,
+                tripB = rideKm * 1.4,
+                tripSelected = if ((tick / 40) % 2 == 0) 1 else 2,
                 mode = if ((tick / 25) % 2 == 0) "ECO" else "POWER",
                 ignition = true,
                 rideKm = rideKm,
@@ -101,7 +103,6 @@ object DashCompose {
                         odometer = frame.odometer,
                         mode = frame.mode,
                         ignition = frame.ignitionOn,
-                        trip = String.format(Locale.ROOT, "%.1f km (mode %d)", frame.trip, frame.tripMode),
                     )
                 }
 
@@ -114,7 +115,9 @@ object DashCompose {
 
                 IqubeFrame.DATA_TRIP -> {
                     current.copy(
-                        trip = String.format(Locale.ROOT, "A %.1f / B %.1f km", frame.tripA, frame.tripB),
+                        tripA = frame.tripA,
+                        tripB = frame.tripB,
+                        tripSelected = frame.tripSelected,
                     )
                 }
 
