@@ -49,7 +49,7 @@ Once a change is verified (tests, plus the emulator for UI), install the debug A
 
 - **Spotless** with ktlint and google-java-format; it ratchets to files changed since `origin/main`, so it stays fast.
 - **Android Lint** with `phone/lint-baseline.xml` for pre-existing issues.
-- **Unit tests** (91 JVM tests).
+- **Unit tests** (115 JVM tests).
 - CI runs the same three checks from `.github/workflows/checks.yml`.
 
 Gradle caching, parallel builds and the configuration cache are enabled in `gradle.properties`.

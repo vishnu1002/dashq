@@ -1,5 +1,6 @@
 package dev.dashq.phone.core
 
+import dev.dashq.phone.data.SpeedSample
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -223,5 +224,56 @@ class RideStateMachineTest {
         assertTrue(ride.active)
         assertEquals(0.0, ride.distanceKm, 0.001)
         assertEquals(0L, ride.movingSeconds)
+    }
+
+    @Test
+    fun recordsSpeedSamplesEveryFiveSeconds() {
+        val start = frame(0, 10, 0.0)
+        assertEquals(listOf(SpeedSample(0, 10)), start.speedSamples)
+
+        frame(1, 20, 0.0)
+        frame(4, 25, 0.0)
+        val beforeDue = frame(4, 25, 0.0)
+        assertEquals(listOf(SpeedSample(0, 10)), beforeDue.speedSamples)
+
+        val due = frame(5, 30, 0.0)
+        assertEquals(listOf(SpeedSample(0, 10), SpeedSample(5, 30)), due.speedSamples)
+    }
+
+    @Test
+    fun samplesPauseAndResumePoints() {
+        frame(0, 10, 0.0)
+        frame(2, 0, 0.0, ignition = false)
+        val resumed = frame(8, 10, 0.0)
+
+        assertEquals(
+            listOf(SpeedSample(0, 10), SpeedSample(2, 0), SpeedSample(8, 10)),
+            resumed.speedSamples,
+        )
+    }
+
+    @Test
+    fun samplesRideEndAfterPauseTimeout() {
+        frame(0, 10, 0.0)
+        frame(2, 0, 0.0, ignition = false)
+        val ended = frame(1000, 0, 0.0, ignition = false)
+
+        assertFalse(ended.active)
+        assertEquals(
+            listOf(SpeedSample(0, 10), SpeedSample(2, 0), SpeedSample(1000, 0)),
+            ended.speedSamples,
+        )
+    }
+
+    @Test
+    fun newRideStartsWithEmptySamples() {
+        frame(0, 0, 0.0)
+        frame(1, 10, 0.1)
+        frame(2, 0, 0.1, "ECO", false)
+        frame(1000, 0, 0.1, "ECO", false)
+
+        val ride = frame(1001, 10, 200.0)
+
+        assertEquals(listOf(SpeedSample(0, 10)), ride.speedSamples)
     }
 }

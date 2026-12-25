@@ -6,6 +6,9 @@ import dev.dashq.phone.data.RideRecord
 /** One raw log line with a stable id for LazyColumn keys. */
 data class RawLine(val id: Long, val text: String)
 
+/** A short, text-only app message. The id lets the same text show again. */
+data class UiMessage(val id: Long, val text: String)
+
 /** Immutable snapshot rendered by the Compose dashboard. */
 data class DashUiState(
     val link: String = "Idle",
@@ -33,8 +36,8 @@ data class DashUiState(
     val kmPerPercent: Double = -1.0,
     val projectedRangeKm: Double = -1.0,
     val debugLogs: Boolean = false,
-    val floatingNav: Boolean = false,
     val demoActive: Boolean = false,
+    val message: UiMessage? = null,
     val rides: List<RideRecord> = emptyList(),
     val clusterName: String = "--",
     val clusterSku: String = "--",
@@ -62,7 +65,8 @@ interface DashActions {
     fun openNotificationAccess()
 
     fun setDebugLogs(enabled: Boolean)
-    fun setFloatingNav(enabled: Boolean)
+
+    fun dismissMessage(id: Long)
 
     fun setOverspeedLimit(kmh: Int)
 
@@ -74,8 +78,6 @@ interface DashActions {
     fun resetTrip(trip: Int)
 
     fun deleteRide(startedAt: Long)
-
-    fun clearRides()
 
     fun exportRides(uri: Uri)
 

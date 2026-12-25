@@ -1,16 +1,12 @@
 package dev.dashq.phone.ui
 
-import android.content.Context
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -56,10 +52,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -68,9 +61,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -93,19 +83,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.dashq.phone.data.LifetimeStats
-import dev.dashq.phone.data.RideRecord
 import dev.dashq.phone.data.sampleRides
 import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 private const val TAB_DASHBOARD = 0
@@ -152,7 +140,7 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
             )
         },
         bottomBar = {
-            DashNavigation(selected = tab, onSelect = { tab = it }, floating = state.floatingNav)
+            DashNavigation(selected = tab, onSelect = { tab = it })
         },
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
@@ -166,6 +154,9 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
                 TAB_SETTINGS -> SettingsContent(state, actions)
 
                 else -> DashboardContent(state, actions)
+            }
+            state.message?.let { message ->
+                AppMessage(message = message, onDismiss = { actions.dismissMessage(message.id) })
             }
         }
     }
@@ -185,70 +176,52 @@ private enum class NavDest(
     SETTINGS(TAB_SETTINGS, "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings),
 }
 
-/**
- * Two switchable navigations: the standard M3 NavigationBar and an M3 Expressive
- * floating toolbar. Dash sits in the middle and selected icons are filled.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** The standard bottom bar; selected destinations use the filled icon. */
 @Composable
-private fun DashNavigation(selected: Int, onSelect: (Int) -> Unit, floating: Boolean) {
+private fun DashNavigation(selected: Int, onSelect: (Int) -> Unit) {
     val context = LocalContext.current
-    if (floating) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 48.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            HorizontalFloatingToolbar(
-                expanded = true,
-                content = {
-                    NavDest.entries.forEachIndexed { index, dest ->
-                        if (index > 0) Spacer(modifier = Modifier.width(10.dp))
-                        FloatingNavItem(dest, selected == dest.tab) { onSelect(dest.tab) }
-                    }
+    NavigationBar {
+        NavDest.entries.forEach { dest ->
+            NavigationBarItem(
+                selected = selected == dest.tab,
+                onClick = {
+                    Haptics.tick(context)
+                    onSelect(dest.tab)
                 },
+                icon = {
+                    Icon(
+                        imageVector = if (selected == dest.tab) dest.filled else dest.outlined,
+                        contentDescription = dest.label,
+                    )
+                },
+                label = { Text(dest.label) },
             )
-        }
-    } else {
-        NavigationBar {
-            NavDest.entries.forEach { dest ->
-                NavigationBarItem(
-                    selected = selected == dest.tab,
-                    onClick = {
-                        Haptics.tick(context)
-                        onSelect(dest.tab)
-                    },
-                    icon = {
-                        Icon(
-                            imageVector = if (selected == dest.tab) dest.filled else dest.outlined,
-                            contentDescription = dest.label,
-                        )
-                    },
-                    label = { Text(dest.label) },
-                )
-            }
         }
     }
 }
 
 @Composable
-private fun FloatingNavItem(dest: NavDest, selected: Boolean, onClick: () -> Unit) {
-    val context = LocalContext.current
-    if (selected) {
-        FilledIconButton(onClick = {
-            Haptics.tick(context)
-            onClick()
-        }) {
-            Icon(dest.filled, contentDescription = dest.label)
-        }
-    } else {
-        IconButton(onClick = {
-            Haptics.tick(context)
-            onClick()
-        }) {
-            Icon(dest.outlined, contentDescription = dest.label)
-        }
+private fun BoxScope.AppMessage(message: UiMessage, onDismiss: () -> Unit) {
+    LaunchedEffect(message.id) {
+        delay(2600)
+        onDismiss()
+    }
+    Surface(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(16.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        tonalElevation = 6.dp,
+        shadowElevation = 4.dp,
+    ) {
+        Text(
+            text = message.text,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
@@ -627,219 +600,6 @@ private fun androidx.compose.foundation.layout.RowScope.Metric(label: String, va
     }
 }
 
-@Composable
-private fun HistoryContent(rides: List<RideRecord>, actions: DashActions, editable: Boolean) {
-    var confirmClear by remember { mutableStateOf(false) }
-    val tap = rememberTap()
-    val context = LocalContext.current
-    val reversed = remember(rides) { rides.asReversed() }
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/csv"),
-    ) { uri -> if (uri != null) actions.exportRides(uri) }
-    val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri -> if (uri != null) actions.importRides(uri) }
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { tap { exportLauncher.launch("dashq-rides.csv") } },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Export")
-                }
-                OutlinedButton(
-                    onClick = {
-                        tap {
-                            importLauncher.launch(arrayOf("text/csv", "text/*", "application/octet-stream"))
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Import")
-                }
-            }
-        }
-
-        if (rides.isEmpty()) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 48.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("No rides yet", style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        } else {
-            item {
-                SummaryCard(remember(rides) { LifetimeStats.from(rides) })
-            }
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Recent rides", style = MaterialTheme.typography.titleMedium)
-                    if (editable) {
-                        TextButton(onClick = { tap { confirmClear = true } }) {
-                            Text("Clear all")
-                        }
-                    }
-                }
-            }
-            items(reversed, key = { it.startedAt }, contentType = { "ride" }) { ride ->
-                RideHistoryCard(
-                    ride = ride,
-                    editable = editable,
-                    context = context,
-                    onDelete = { actions.deleteRide(ride.startedAt) },
-                )
-            }
-        }
-    }
-
-    if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text("Clear all rides?") },
-            text = { Text("This deletes ${rides.size} saved rides from this phone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    tap { actions.clearRides() }
-                    confirmClear = false
-                }) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }) {
-                    Text("Cancel")
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun SummaryCard(stats: LifetimeStats) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Rides", style = MaterialTheme.typography.labelMedium)
-                    Text("${stats.rides}", style = MaterialTheme.typography.headlineSmall)
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Distance", style = MaterialTheme.typography.labelMedium)
-                    Text(String.format(Locale.ROOT, "%.1f km", stats.totalKm), style = MaterialTheme.typography.headlineSmall)
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Top", style = MaterialTheme.typography.labelMedium)
-                    Text("${stats.topSpeedKmh}", style = MaterialTheme.typography.headlineSmall)
-                }
-            }
-            Text(
-                String.format(
-                    Locale.ROOT,
-                    "%s moving · ECO %.1f km · POWER %.1f km · %.2f km/%%",
-                    formatDuration(stats.movingSeconds),
-                    stats.ecoKm,
-                    stats.powerKm,
-                    stats.averageKmPerPercent,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun RideHistoryCard(ride: RideRecord, editable: Boolean, context: Context, onDelete: () -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                Haptics.tick(context)
-                expanded = !expanded
-            },
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(formatShortDate(ride.startedAt), style = MaterialTheme.typography.titleSmall)
-                Text(
-                    String.format(Locale.ROOT, "%.1f km · %s", ride.distanceKm, formatDuration(ride.movingSeconds)),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            AnimatedVisibility(visible = expanded) {
-                Column(
-                    modifier = Modifier.padding(top = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    DetailRow("Started", formatDate(ride.startedAt))
-                    DetailRow("Ended", formatDate(ride.endedAt))
-                    DetailRow("Elapsed", formatDuration(((ride.endedAt - ride.startedAt) / 1000).coerceAtLeast(0)))
-                    DetailRow("Average", String.format(Locale.ROOT, "%.1f km/h", ride.averageSpeedKmh))
-                    DetailRow("Top speed", "${ride.topSpeedKmh} km/h")
-                    DetailRow("ECO", String.format(Locale.ROOT, "%.1f km", ride.ecoKm))
-                    DetailRow("POWER", String.format(Locale.ROOT, "%.1f km", ride.powerKm))
-                    DetailRow(
-                        "Battery",
-                        if (ride.batteryStart >= 0) "${ride.batteryStart}% → ${ride.batteryEnd}%" else "--",
-                    )
-                    if (editable) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = {
-                                Haptics.tick(context)
-                                onDelete()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error,
-                            ),
-                        ) {
-                            Text("Delete this ride")
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
 private fun serviceText(remainingKm: Int): String = when {
     remainingKm == -1 -> "not set"
     remainingKm <= 0 -> "DUE"
@@ -856,35 +616,6 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        SettingsSection("Display") {
-            SettingSwitch(
-                title = "Debug logs",
-                subtitle = "Show the BLE log console at the bottom of this page",
-                checked = state.debugLogs,
-                onCheckedChange = { tap { actions.setDebugLogs(it) } },
-            )
-        }
-
-        SettingsSection("Navigation") {
-            Text("Style", style = MaterialTheme.typography.titleSmall)
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = !state.floatingNav,
-                    onClick = { tap { actions.setFloatingNav(false) } },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                ) {
-                    Text("Bar")
-                }
-                SegmentedButton(
-                    selected = state.floatingNav,
-                    onClick = { tap { actions.setFloatingNav(true) } },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                ) {
-                    Text("Floating")
-                }
-            }
-        }
-
         SettingsSection("Alerts") {
             Text("Overspeed limit", style = MaterialTheme.typography.titleSmall)
             var overspeedText by remember(state.overspeedLimit) {
@@ -1014,8 +745,15 @@ private fun SettingsContent(state: DashUiState, actions: DashActions) {
             }
         }
 
-        if (state.debugLogs) {
-            SettingsSection("Log console") {
+        SettingsSection("Debug logs") {
+            SettingSwitch(
+                title = "Debug logs",
+                subtitle = "Show the BLE log console",
+                checked = state.debugLogs,
+                onCheckedChange = { tap { actions.setDebugLogs(it) } },
+            )
+            if (state.debugLogs) {
+                Text("Log console", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { tap { actions.mark() } }) {
                         Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -1120,14 +858,4 @@ private fun RawLog(lines: List<RawLine>) {
             )
         }
     }
-}
-
-private fun formatDate(millis: Long): String = SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault()).format(Date(millis))
-
-private fun formatShortDate(millis: Long): String = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(millis))
-
-private fun formatDuration(seconds: Long): String {
-    val minutes = seconds / 60
-    val rest = seconds % 60
-    return String.format(Locale.ROOT, "%dm %02ds", minutes, rest)
 }

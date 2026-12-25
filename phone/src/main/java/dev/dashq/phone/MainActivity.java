@@ -22,7 +22,6 @@ public class MainActivity extends ComponentActivity implements DashActions {
   private static final int REQ_PERMS = 10;
   private static final int REQ_NOTIFY = 11;
   private static final String PREF_DEBUG_LOGS = "debug_logs";
-  private static final String PREF_FLOATING_NAV = "floating_nav";
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -32,7 +31,20 @@ public class MainActivity extends ComponentActivity implements DashActions {
 
     SharedPreferences prefs = getSharedPreferences(BleController.PREFS, MODE_PRIVATE);
     DashCompose.setDebugLogs(prefs.getBoolean(PREF_DEBUG_LOGS, false));
-    DashCompose.setFloatingNav(prefs.getBoolean(PREF_FLOATING_NAV, false));
+    // Load saved rides and settings even when the service has not started yet.
+    BleController.get(this);
+  }
+
+  @Override
+  protected void onStart() {
+    super.onStart();
+    DashCompose.setAppVisible(true);
+  }
+
+  @Override
+  protected void onStop() {
+    DashCompose.setAppVisible(false);
+    super.onStop();
   }
 
   // ------------------------------------------------------------ permissions
@@ -70,9 +82,7 @@ public class MainActivity extends ComponentActivity implements DashActions {
       DashService.startConnect(this);
       requestNotificationPermissionIfNeeded();
     } else {
-      android.widget.Toast.makeText(
-              this, "Bluetooth permissions are required", android.widget.Toast.LENGTH_SHORT)
-          .show();
+      DashCompose.showMessage("Bluetooth permissions are required");
     }
   }
 
@@ -123,12 +133,8 @@ public class MainActivity extends ComponentActivity implements DashActions {
   }
 
   @Override
-  public void setFloatingNav(boolean enabled) {
-    getSharedPreferences(BleController.PREFS, MODE_PRIVATE)
-        .edit()
-        .putBoolean(PREF_FLOATING_NAV, enabled)
-        .apply();
-    DashCompose.setFloatingNav(enabled);
+  public void dismissMessage(long id) {
+    DashCompose.dismissMessage(id);
   }
 
   @Override
@@ -159,11 +165,6 @@ public class MainActivity extends ComponentActivity implements DashActions {
   @Override
   public void deleteRide(long startedAt) {
     BleController.get(this).deleteRide(startedAt);
-  }
-
-  @Override
-  public void clearRides() {
-    BleController.get(this).clearRides();
   }
 
   @Override

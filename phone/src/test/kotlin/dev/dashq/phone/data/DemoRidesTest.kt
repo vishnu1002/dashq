@@ -40,4 +40,14 @@ class DemoRidesTest {
     fun startTimesAreUnique() {
         assertEquals(rides.size, rides.map { it.startedAt }.distinct().size)
     }
+
+    @Test
+    fun ridesHaveSpeedTimelines() {
+        rides.forEach { ride ->
+            assertTrue(ride.speedSamples.size > 10)
+            assertEquals(0, ride.speedSamples.first().elapsedSeconds)
+            assertEquals(ride.topSpeedKmh, ride.speedSamples.maxOf { it.speedKmh })
+            assertTrue(ride.speedSamples.zipWithNext().all { (a, b) -> a.elapsedSeconds < b.elapsedSeconds })
+        }
+    }
 }

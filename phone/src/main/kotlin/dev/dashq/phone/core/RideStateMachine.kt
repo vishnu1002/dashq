@@ -1,5 +1,7 @@
 package dev.dashq.phone.core
 
+import dev.dashq.phone.data.SpeedSample
+
 /** Immutable snapshot of the current or last ride. */
 data class RideSnapshot(
     val active: Boolean = false,
@@ -17,6 +19,7 @@ data class RideSnapshot(
     val powerSeconds: Long = 0,
     val best0to30Seconds: Double? = null,
     val best0to60Seconds: Double? = null,
+    val speedSamples: List<SpeedSample> = emptyList(),
 )
 
 /**
@@ -55,9 +58,15 @@ class RideStateMachine(private val pauseTimeoutMs: Long = 15 * 60 * 1000L) {
     private var armed30 = false
     private var armed60 = false
 
+    private val speedSamples = ArrayList<SpeedSample>()
+    private var speedSamplesSnapshot: List<SpeedSample> = emptyList()
+    private var lastSampleAtMs = 0L
+
     private companion object {
         /** Frames arrive several times per second; a longer gap is not counted as moving time. */
         const val MAX_DELTA_MS = 2000L
+
+        const val SAMPLE_INTERVAL_MS = 5000L
     }
 
     fun onFrame(
@@ -73,7 +82,11 @@ class RideStateMachine(private val pauseTimeoutMs: Long = 15 * 60 * 1000L) {
             armed60 = true
         }
         when (phase) {
-            Phase.IDLE -> if (ignitionOn && speedKmh > 0) startRide(odometerKm, timestampMs)
+            Phase.IDLE ->
+                if (ignitionOn && speedKmh > 0) {
+                    startRide(odometerKm, timestampMs)
+                    recordSample(timestampMs, speedKmh, force = true)
+                }
 
             Phase.RIDING -> {
                 val deltaMs = (timestampMs - lastTimestampMs).coerceIn(0, MAX_DELTA_MS)
@@ -89,15 +102,25 @@ class RideStateMachine(private val pauseTimeoutMs: Long = 15 * 60 * 1000L) {
                     updateAcceleration(speedKmh, timestampMs)
                 }
                 if (!ignitionOn) {
+                    recordSample(timestampMs, speedKmh, force = true)
                     phase = Phase.PAUSED
                     pausedAtMs = timestampMs
+                } else {
+                    recordSample(timestampMs, speedKmh)
                 }
             }
 
             Phase.PAUSED -> {
                 when {
-                    ignitionOn || speedKmh > 0 -> phase = Phase.RIDING
-                    timestampMs - pausedAtMs > pauseTimeoutMs -> phase = Phase.IDLE
+                    ignitionOn || speedKmh > 0 -> {
+                        phase = Phase.RIDING
+                        recordSample(timestampMs, speedKmh, force = true)
+                    }
+
+                    timestampMs - pausedAtMs > pauseTimeoutMs -> {
+                        recordSample(timestampMs, speedKmh, force = true)
+                        phase = Phase.IDLE
+                    }
                 }
             }
         }
@@ -126,6 +149,22 @@ class RideStateMachine(private val pauseTimeoutMs: Long = 15 * 60 * 1000L) {
         zeroAtMs = null
         armed30 = false
         armed60 = false
+        speedSamples.clear()
+        speedSamplesSnapshot = emptyList()
+        lastSampleAtMs = 0L
+    }
+
+    private fun recordSample(timestampMs: Long, speedKmh: Int, force: Boolean = false) {
+        if (!force && timestampMs - lastSampleAtMs < SAMPLE_INTERVAL_MS) return
+        val elapsedSeconds = ((timestampMs - rideStartedAtMs).coerceAtLeast(0L) / 1000).toInt()
+        val sample = SpeedSample(elapsedSeconds, speedKmh)
+        if (speedSamples.isNotEmpty() && speedSamples.last().elapsedSeconds == elapsedSeconds) {
+            speedSamples[speedSamples.lastIndex] = sample
+        } else {
+            speedSamples.add(sample)
+        }
+        speedSamplesSnapshot = speedSamples.toList()
+        lastSampleAtMs = timestampMs
     }
 
     private fun startRide(odometerKm: Double, timestampMs: Long) {
@@ -165,8 +204,11 @@ class RideStateMachine(private val pauseTimeoutMs: Long = 15 * 60 * 1000L) {
     }
 
     private fun snapshot(): RideSnapshot {
-        val elapsedSeconds = if (rideStartedAtMs == 0L) 0
-        else ((lastTimestampMs - rideStartedAtMs) / 1000).coerceAtLeast(0)
+        val elapsedSeconds = if (rideStartedAtMs == 0L) {
+            0
+        } else {
+            ((lastTimestampMs - rideStartedAtMs) / 1000).coerceAtLeast(0)
+        }
         val average = if (movingMs > 0) distanceKm / (movingMs / 3_600_000.0) else 0.0
 
         return RideSnapshot(
@@ -185,6 +227,7 @@ class RideStateMachine(private val pauseTimeoutMs: Long = 15 * 60 * 1000L) {
             powerSeconds = powerMs / 1000,
             best0to30Seconds = best0to30Seconds,
             best0to60Seconds = best0to60Seconds,
+            speedSamples = speedSamplesSnapshot,
         )
     }
 }

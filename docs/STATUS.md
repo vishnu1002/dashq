@@ -1,6 +1,6 @@
 # dashq - feature status
 
-Last updated: 2026-12-19
+Last updated: 2026-12-25
 
 > Keep this file current: when a feature or bug is completed, update it in the same
 > change (see `AGENTS.md` -> Keeping docs current).
@@ -44,7 +44,9 @@ writes, and phone-side local features.
 ### UI
 
 - Live speed, battery, range, odometer, trip, mode, ignition.
-- Navigation: standard M3 NavigationBar or M3 Expressive floating toolbar (switchable in Settings), rounded Material icons, History - Dash - Settings with Dash centered, filled icon when selected.
+- Navigation: standard M3 NavigationBar, rounded Material icons, History - Dash - Settings with Dash centered, filled icon when selected.
+- Text-only in-app messages (no icon): BLE confirmations and errors show while the app is visible and stay silent in the background; connection state and alerts use the dashboard/notifications.
+- Settings order: Alerts, Maintenance, Permissions, Demo, then Debug logs (with log console when enabled); no navigation-style choice.
 - Link indicator: connected / ready / awake + last frame time.
 - Raw frame log with auto-scroll, Clear log and Mark buttons.
 - Persistent log file: `Android/data/dev.dashq.phone/files/logs/dashq-*.log`.
@@ -69,15 +71,16 @@ writes, and phone-side local features.
 | --- | --- | --- |
 | Ride metrics in the UI | DONE | Distance, moving/elapsed time, avg, top, 0-30, 0-60, ECO/POWER km and time, paused chip |
 | Range / efficiency analytics | DONE | km per %, projected full-charge range from DTE |
-| Ride recording + history | DONE | Per-ride record, summary, accordion details, delete one, clear all |
-| CSV export / import | DONE | Through the system document picker |
+| Ride recording + history | DONE | Per-ride record, day accordions (today open), per-ride details, delete from ride menu with confirmation; no clear all |
+| Ride speed timeline | DONE (new rides) | 5 s speed samples stored with the ride; chart in ride details. Older rides have no samples |
+| CSV export / import | DONE | Through the History top-right menu and system document picker; includes speed samples, imports old 10-column files |
 | Lifetime stats | DONE | Rides, distance, top, moving time, ECO/POWER, average km/% |
 | Home-screen widget | DONE | Speed, battery, range, link state |
 | Quick Settings tile | DONE | Connect / disconnect in the background |
 
 ### Tests
 
-19 unit tests: `IqubeFrameTest`, `NavigationPacketTest`, `NavTextTest`.
+JVM unit tests plus Robolectric Compose UI tests cover the frame parser, packets, ride state, history, settings and History UI.
 Run with `.\gradlew.bat :phone:testDebugUnitTest`.
 
 ---

@@ -113,6 +113,48 @@ class RideHistoryStoreTest {
     }
 
     @Test
+    fun speedSamplesRoundTripInLineAndCsv() {
+        val record =
+            ride(1000).copy(
+                speedSamples = listOf(SpeedSample(0, 0), SpeedSample(5, 18), SpeedSample(60, 30)),
+            )
+
+        assertEquals(record, RideRecord.fromLine(record.toLine()))
+        assertEquals(record, RideRecord.parseCsv(record.toCsvLine()))
+    }
+
+    @Test
+    fun legacyTenFieldLinesLoadWithoutSamples() {
+        val legacy = "1000\t2000\t1.5\t45\t12.0\t30\t1.0\t0.5\t90\t88"
+
+        val record = RideRecord.fromLine(legacy)
+
+        assertEquals(1000L, record?.startedAt)
+        assertTrue(record!!.speedSamples.isEmpty())
+    }
+
+    @Test
+    fun malformedSamplesDoNotDropTheRide() {
+        val fields = ride(1000).toLine().split("\t")
+        val line = (fields.take(10) + "0:20;bad;10:-").joinToString("\t")
+
+        val record = RideRecord.fromLine(line)
+
+        assertEquals(1000L, record?.startedAt)
+        assertEquals(listOf(SpeedSample(0, 20)), record?.speedSamples)
+    }
+
+    @Test
+    fun historyStoreKeepsSamples() {
+        val store = RideHistoryStore(folder.newFile())
+        val record = ride(1000).copy(speedSamples = listOf(SpeedSample(0, 10), SpeedSample(5, 20)))
+
+        store.append(record)
+
+        assertEquals(record, store.load().single())
+    }
+
+    @Test
     fun csvHeaderIsRejected() {
         assertNull(RideRecord.parseCsv(RideRecord.csvHeader()))
     }

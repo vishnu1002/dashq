@@ -22,6 +22,8 @@ object DashCompose {
     private var state by mutableStateOf(DashUiState())
     private var preDemoState: DashUiState? = null
     private var nextRawId = 0L
+    private var nextMessageId = 0L
+    private var appVisible = false
 
     @JvmStatic
     fun setContent(
@@ -211,8 +213,21 @@ object DashCompose {
     }
 
     @JvmStatic
-    fun setFloatingNav(enabled: Boolean) {
-        state = state.copy(floatingNav = enabled)
+    fun setAppVisible(visible: Boolean) {
+        appVisible = visible
+        if (!visible) state = state.copy(message = null)
+    }
+
+    /** Shows a text-only message while an activity is on screen; background events stay silent. */
+    @JvmStatic
+    fun showMessage(text: String) {
+        if (!appVisible || text.isEmpty()) return
+        state = state.copy(message = UiMessage(++nextMessageId, text))
+    }
+
+    @JvmStatic
+    fun dismissMessage(id: Long) {
+        if (state.message?.id == id) state = state.copy(message = null)
     }
 
     @JvmStatic

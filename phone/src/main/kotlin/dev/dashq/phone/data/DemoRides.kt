@@ -1,5 +1,8 @@
 package dev.dashq.phone.data
 
+import kotlin.math.PI
+import kotlin.math.sin
+
 /**
  * Deterministic sample rides for the demo mode. They are displayed only while
  * the demo is active and are never persisted to the real ride history.
@@ -28,6 +31,23 @@ private fun ride(
     end: Int,
 ): RideRecord {
     val startedAt = now - daysAgo * 24L * 60 * 60 * 1000
+    val durationSeconds = minutes * 60
+    val samples =
+        buildList {
+            add(SpeedSample(0, 0))
+            var elapsed = 5
+            while (elapsed < durationSeconds) {
+                val phase = elapsed.toDouble() / durationSeconds
+                val wave = (sin(phase * PI * 7 + daysAgo) + 1.0) / 2.0
+                val speed = (avg * 0.55 + wave * (top - avg * 0.55)).toInt().coerceIn(0, top)
+                add(SpeedSample(elapsed, speed))
+                elapsed += 5
+            }
+            add(SpeedSample(durationSeconds, 0))
+        }.toMutableList()
+    val peakIndex = samples.size * 2 / 5
+    samples[peakIndex] = SpeedSample(samples[peakIndex].elapsedSeconds, top)
+    samples.sortBy { it.elapsedSeconds }
     return RideRecord(
         startedAt = startedAt,
         endedAt = startedAt + minutes * 60_000L,
@@ -39,5 +59,6 @@ private fun ride(
         powerKm = power,
         batteryStart = start,
         batteryEnd = end,
+        speedSamples = samples,
     )
 }

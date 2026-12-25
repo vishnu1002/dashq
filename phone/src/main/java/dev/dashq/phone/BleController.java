@@ -30,7 +30,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelUuid;
 import android.util.Log;
-import android.widget.Toast;
 import dev.dashq.phone.core.RangeAnalytics;
 import dev.dashq.phone.core.RangeInsight;
 import dev.dashq.phone.core.RideSnapshot;
@@ -249,7 +248,7 @@ public final class BleController {
   }
 
   private void toast(String text) {
-    handler.post(() -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show());
+    handler.post(() -> DashCompose.showMessage(text));
   }
 
   // -------------------------------------------------------------- permissions
@@ -515,11 +514,6 @@ public final class BleController {
 
   public void deleteRide(long startedAt) {
     rideStore.delete(startedAt);
-    DashCompose.setRides(rideStore.load());
-  }
-
-  public void clearRides() {
-    rideStore.clear();
     DashCompose.setRides(rideStore.load());
   }
 
@@ -914,7 +908,8 @@ public final class BleController {
             ride.getEcoKm(),
             ride.getPowerKm(),
             rideStartBattery,
-            lastBatteryPct);
+            lastBatteryPct,
+            ride.getSpeedSamples());
     rideStore.append(record);
     DashCompose.setRides(rideStore.load());
     appendRaw(
