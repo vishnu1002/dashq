@@ -1,6 +1,6 @@
 # dashq - feature status
 
-Last updated: 2026-12-25
+Last updated: 2026-12-27
 
 > Keep this file current: when a feature or bug is completed, update it in the same
 > change (see `AGENTS.md` -> Keeping docs current).
@@ -92,7 +92,7 @@ Run with `.\gradlew.bat :phone:testDebugUnitTest`.
 | --- | --- |
 | Turn-by-turn navigation | Distance often 0 (not in the notification), arrow mapping unverified |
 | Lock / trunk bytes (`0x11` b11/b12) | Parsed but never consumed by TVS; never changed in our captures |
-| Reconnect UX | Automatic, but no explicit Connect / Reconnect buttons |
+| Reconnect UX | Automatic reconnect exists; manual Connect / Disconnect buttons are in Ride details |
 
 ---
 

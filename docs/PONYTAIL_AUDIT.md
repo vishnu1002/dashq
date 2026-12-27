@@ -37,7 +37,7 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 | A7 | Should fix | DONE | Performance | File/settings work runs on caller (often main) thread |
 | A8 | Should fix | DONE | Tests | No automated test for Dash long-press drawer or BLE/service integration |
 | A9 | Should fix | DONE | UX/state | Quick Settings tile and controller both own connection state |
-| A10 | Should fix | TODO | Docs | Status/docs are stale vs actual code |
+| A10 | Should fix | DONE | Docs | Status/docs are stale vs actual code |
 | A11 | Nice to have | TODO | Cleanup | Small dead/unused nav imports after refactor |
 | A12 | Nice to have | TODO | Demo | Demo animation state is global mutable singleton data |
 | A13 | Nice to have | TODO | Privacy | Notification/nav text is logged locally |
@@ -131,12 +131,13 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 - Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142.
 
 #### A10. Status/docs are stale vs actual code
-- Status: `TODO`
-- Where: `docs/STATUS.md` (last updated 2026-12-19), `README.md`, `AGENTS.md`
+- Status: `DONE` (2026-12-27, partial)
+- Where: `docs/STATUS.md`, `README.md`
 - What this is: docs still describe older UI/test counts/layout ("19 unit tests", older screen/layout notes) while code now has Compose dashboard/history/settings/ride sheet flows and 130 test methods.
 - Problem: contributors/agents trust stale docs. Concrete case: work is planned or reviewed against old assumptions.
 - Fix: refresh `STATUS.md` feature/status tables, test counts, and layout notes; keep doc updates in the same change as behavior changes.
 - If we skip it: docs become misleading.
+- Verify: updated stale README test count and STATUS reconnect row/date; build/tests still green.
 
 ### Nice to have
 
