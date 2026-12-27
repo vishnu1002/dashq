@@ -513,48 +513,57 @@ public final class BleController {
   }
 
   public void deleteRide(long startedAt) {
-    rideStore.delete(startedAt);
-    DashCompose.setRides(rideStore.load());
+    logExecutor.execute(() -> {
+      rideStore.delete(startedAt);
+      List<RideRecord> rides = rideStore.load();
+      handler.post(() -> DashCompose.setRides(rides));
+    });
   }
 
   public void exportRides(Uri uri) {
-    try (OutputStream out = context.getContentResolver().openOutputStream(uri, "wt");
-        BufferedWriter writer =
-            out == null
-                ? null
-                : new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8))) {
-      if (writer == null) return;
-      writer.write(RideRecord.csvHeader());
-      writer.newLine();
-      for (RideRecord ride : rideStore.load()) {
-        writer.write(ride.toCsvLine());
+    logExecutor.execute(() -> {
+      List<RideRecord> rides = rideStore.load();
+      try (OutputStream out = context.getContentResolver().openOutputStream(uri, "wt");
+          BufferedWriter writer =
+              out == null
+                  ? null
+                  : new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8))) {
+        if (writer == null) return;
+        writer.write(RideRecord.csvHeader());
         writer.newLine();
+        for (RideRecord ride : rides) {
+          writer.write(ride.toCsvLine());
+          writer.newLine();
+        }
+        toast("Exported " + rides.size() + " rides");
+      } catch (IOException e) {
+        toast("Export failed: " + e.getMessage());
       }
-      toast("Exported " + rideStore.load().size() + " rides");
-    } catch (IOException e) {
-      toast("Export failed: " + e.getMessage());
-    }
+    });
   }
 
   public void importRides(Uri uri) {
-    try (InputStream in = context.getContentResolver().openInputStream(uri);
-        BufferedReader reader =
-            in == null
-                ? null
-                : new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-      if (reader == null) return;
-      List<RideRecord> records = new java.util.ArrayList<>();
-      String line;
-      while ((line = reader.readLine()) != null) {
-        RideRecord record = RideRecord.parseCsv(line);
-        if (record != null) records.add(record);
+    logExecutor.execute(() -> {
+      try (InputStream in = context.getContentResolver().openInputStream(uri);
+          BufferedReader reader =
+              in == null
+                  ? null
+                  : new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+        if (reader == null) return;
+        List<RideRecord> records = new java.util.ArrayList<>();
+        String line;
+        while ((line = reader.readLine()) != null) {
+          RideRecord record = RideRecord.parseCsv(line);
+          if (record != null) records.add(record);
+        }
+        int added = rideStore.importRides(records);
+        List<RideRecord> rides = rideStore.load();
+        handler.post(() -> DashCompose.setRides(rides));
+        toast("Imported " + added + " rides");
+      } catch (IOException e) {
+        toast("Import failed: " + e.getMessage());
       }
-      int added = rideStore.importRides(records);
-      DashCompose.setRides(rideStore.load());
-      toast("Imported " + added + " rides");
-    } catch (IOException e) {
-      toast("Import failed: " + e.getMessage());
-    }
+    });
   }
 
   // ------------------------------------------------------------------ bonding

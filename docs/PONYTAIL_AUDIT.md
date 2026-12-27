@@ -30,7 +30,7 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 | --- | --- | --- | --- | --- |
 | A1 | Must fix | DONE | BLE | GATT callbacks mutate shared BLE state from binder threads |
 | A2 | Must fix | DONE | Lifecycle | `DashService.onDestroy()` shuts down the singleton controller unsafely |
-| A3 | Must fix | TODO | Data/UI | Ride export/import does main-thread I/O and O(n^2) file work |
+| A3 | Must fix | DONE | Data/UI | Ride export/import does main-thread I/O and O(n^2) file work |
 | A4 | Should fix | TODO | Lifecycle | Bond receiver lifecycle is not idempotent |
 | A5 | Should fix | TODO | Protocol | UTF-8 truncation logic is duplicated for nav text |
 | A6 | Should fix | TODO | Performance | Ride speed samples copy the whole list every sample |
@@ -66,13 +66,13 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 - Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142.
 
 #### A3. Ride export/import does main-thread I/O and O(n^2) file work
-- Status: `TODO`
-- Where: `phone/src/main/java/dev/dashq/phone/BleController.java:507-553`, `phone/src/main/kotlin/dev/dashq/phone/data/RideHistoryStore.kt:9-45`
+- Status: `DONE` (2026-12-27)
+- Where: `phone/src/main/java/dev/dashq/phone/BleController.java`, `phone/src/main/kotlin/dev/dashq/phone/data/RideHistoryStore.kt`
 - What this is: export/import/delete are called from UI actions. `exportRides()` reloads rides repeatedly. `importRides()` loops records and calls `append()`, while `append()` itself reloads the whole file to check duplicates.
 - Problem: work grows fast with history size and runs on the caller thread. Concrete case: importing 500 rides causes ~1000 full-file reads/parses on the main thread -> UI freeze/ANR risk.
 - Fix: load once, dedupe with a `Set` of `startedAt`, append/write once, reload once. Run file I/O off the main thread and post result/toast back to UI.
 - If we skip it: history import/export becomes slow and janky as data grows.
-- Verify: unit test import dedupe/count; manual import/export with a large CSV.
+- Verify: existing `importRidesAddsOnlyNewRecords` passed; `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142.
 
 ### Should fix
 
