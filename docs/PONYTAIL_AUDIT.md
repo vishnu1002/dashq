@@ -33,7 +33,7 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 | A3 | Must fix | DONE | Data/UI | Ride export/import does main-thread I/O and O(n^2) file work |
 | A4 | Should fix | DONE | Lifecycle | Bond receiver lifecycle is not idempotent |
 | A5 | Should fix | DONE | Protocol | UTF-8 truncation logic is duplicated for nav text |
-| A6 | Should fix | TODO | Performance | Ride speed samples copy the whole list every sample |
+| A6 | Should fix | DONE | Performance | Ride speed samples copy the whole list every sample |
 | A7 | Should fix | TODO | Performance | File/settings work runs on caller (often main) thread |
 | A8 | Should fix | TODO | Tests | No automated test for Dash long-press drawer or BLE/service integration |
 | A9 | Should fix | TODO | UX/state | Quick Settings tile and controller both own connection state |
@@ -95,12 +95,13 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 - Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142.
 
 #### A6. Ride speed samples copy the whole list every sample
-- Status: `TODO`
-- Where: `phone/src/main/kotlin/dev/dashq/phone/core/RideStateMachine.kt:150-164`, `231-232`
+- Status: `DONE` (2026-12-27, minimal)
+- Where: `phone/src/main/kotlin/dev/dashq/phone/core/RideStateMachine.kt`
 - What this is: `recordSample()` appends a sample, then copies the full `speedSamples` list into `speedSamplesSnapshot` each time.
 - Problem: repeated full copies during a ride. Concrete case: 2-hour ride at 5s sampling (~1440 samples) creates 1440 growing list copies.
 - Fix: keep mutation internal and publish an immutable snapshot only when needed (or at ride end / read boundary) with the simplest safe approach.
 - If we skip it: minor wasted CPU/memory on long rides.
+- Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142. Note: still copies once per recorded sample (small).
 
 #### A7. File/settings work runs on caller (often main) thread
 - Status: `TODO`

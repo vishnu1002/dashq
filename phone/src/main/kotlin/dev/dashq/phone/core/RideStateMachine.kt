@@ -60,6 +60,7 @@ class RideStateMachine(private val pauseTimeoutMs: Long = 15 * 60 * 1000L) {
 
     private val speedSamples = ArrayList<SpeedSample>()
     private var speedSamplesSnapshot: List<SpeedSample> = emptyList()
+    private var speedSamplesDirty = false
     private var lastSampleAtMs = 0L
 
     private companion object {
@@ -151,6 +152,7 @@ class RideStateMachine(private val pauseTimeoutMs: Long = 15 * 60 * 1000L) {
         armed60 = false
         speedSamples.clear()
         speedSamplesSnapshot = emptyList()
+        speedSamplesDirty = false
         lastSampleAtMs = 0L
     }
 
@@ -163,7 +165,7 @@ class RideStateMachine(private val pauseTimeoutMs: Long = 15 * 60 * 1000L) {
         } else {
             speedSamples.add(sample)
         }
-        speedSamplesSnapshot = speedSamples.toList()
+        speedSamplesDirty = true
         lastSampleAtMs = timestampMs
     }
 
@@ -204,6 +206,10 @@ class RideStateMachine(private val pauseTimeoutMs: Long = 15 * 60 * 1000L) {
     }
 
     private fun snapshot(): RideSnapshot {
+        if (speedSamplesDirty) {
+            speedSamplesSnapshot = speedSamples.toList()
+            speedSamplesDirty = false
+        }
         val elapsedSeconds = if (rideStartedAtMs == 0L) {
             0
         } else {
