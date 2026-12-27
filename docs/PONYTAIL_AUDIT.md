@@ -28,7 +28,7 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 
 | ID | Priority | Status | Area | Title |
 | --- | --- | --- | --- | --- |
-| A1 | Must fix | TODO | BLE | GATT callbacks mutate shared BLE state from binder threads |
+| A1 | Must fix | DONE | BLE | GATT callbacks mutate shared BLE state from binder threads |
 | A2 | Must fix | TODO | Lifecycle | `DashService.onDestroy()` shuts down the singleton controller unsafely |
 | A3 | Must fix | TODO | Data/UI | Ride export/import does main-thread I/O and O(n^2) file work |
 | A4 | Should fix | TODO | Lifecycle | Bond receiver lifecycle is not idempotent |
@@ -48,13 +48,13 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 ### Must fix
 
 #### A1. GATT callbacks mutate shared BLE state from binder threads
-- Status: `TODO`
-- Where: `phone/src/main/java/dev/dashq/phone/BleController.java:164-205`, `598-760`, `838-887`
+- Status: `DONE` (2026-12-27)
+- Where: `phone/src/main/java/dev/dashq/phone/BleController.java` (GATT callback handlers)
 - What this is: Android GATT callbacks run on binder threads. `BleController` mutates shared state from those callbacks (`gatt`, `writeCharacteristic`, `writeQueue`, `writeInFlight`, `statusLoopRunning`, `pendingDevice`, `lastDevice`, reconnect flags) while main-thread code also reads/writes it (`drainWriteQueue()`, UI actions, disconnect/connect flow).
 - Problem: `ArrayDeque` is not thread-safe and the BLE state has no single owner thread/lock. Concrete case: `onConnectionStateChange` clears `writeQueue` and nulls `gatt` on a binder thread while `drainWriteQueue()` is running on the main thread after a queued notification write -> lost write, corrupted queue, or crash.
 - Fix: make one rule: own all BLE mutable state on the main handler thread. Post callback bodies to `handler` before touching state (or use one consistent lock). Keep `writeQueue` access single-threaded.
 - If we skip it: rare, hard-to-reproduce reconnect/write crashes and dropped commands.
-- Verify: add a focused unit/Robolectric concurrency-safe state test where possible; manual reconnect + nav/call forwarding stress test.
+- Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142 (`192.168.0.170:39209`). No new automated GATT concurrency test (needs fake transport refactor); verify on-device reconnect + nav/call forwarding.
 
 #### A2. `DashService.onDestroy()` shuts down the singleton controller unsafely
 - Status: `TODO`

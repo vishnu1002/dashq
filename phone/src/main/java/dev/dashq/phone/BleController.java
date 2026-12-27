@@ -591,79 +591,85 @@ public final class BleController {
       new BluetoothGattCallback() {
         @Override
         public void onConnectionStateChange(BluetoothGatt g, int status, int newState) {
-          if (gatt != null && g != gatt) {
-            try {
-              g.close();
-            } catch (Exception ignored) {
+          handler.post(() -> {
+            if (gatt != null && g != gatt) {
+              try {
+                g.close();
+              } catch (Exception ignored) {
+              }
+              return;
             }
-            return;
-          }
-          if (newState == BluetoothProfile.STATE_CONNECTED) {
-            reconnectAttempts = 0;
-            handler.removeCallbacks(reconnectRunnable);
-            setStatus("Connected - discovering services");
-            setLink("connected");
-            try {
-              g.discoverServices();
-            } catch (SecurityException ignored) {
+            if (newState == BluetoothProfile.STATE_CONNECTED) {
+              reconnectAttempts = 0;
+              handler.removeCallbacks(reconnectRunnable);
+              setStatus("Connected - discovering services");
+              setLink("connected");
+              try {
+                g.discoverServices();
+              } catch (SecurityException ignored) {
+              }
+            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+              setStatus("Disconnected (status " + status + ")");
+              setLink("disconnected");
+              prefs().edit().putBoolean(PREF_CONNECTED, false).apply();
+              stopStatusLoop();
+              if (g == gatt) {
+                writeQueue.clear();
+                writeInFlight = false;
+                gatt = null;
+                scheduleReconnect();
+              }
+              try {
+                g.close();
+              } catch (Exception ignored) {
+              }
             }
-          } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-            setStatus("Disconnected (status " + status + ")");
-            setLink("disconnected");
-            prefs().edit().putBoolean(PREF_CONNECTED, false).apply();
-            stopStatusLoop();
-            if (g == gatt) {
-              writeQueue.clear();
-              writeInFlight = false;
-              gatt = null;
-              scheduleReconnect();
-            }
-            try {
-              g.close();
-            } catch (Exception ignored) {
-            }
-          }
+          });
         }
 
         @Override
         public void onServicesDiscovered(BluetoothGatt g, int status) {
-          BluetoothGattService service = g.getService(SERVICE_UUID);
-          if (service == null) {
-            setStatus("TVS service not found");
-            return;
-          }
-          BluetoothGattCharacteristic read = service.getCharacteristic(READ_UUID);
-          if (read == null) {
-            setStatus("Read characteristic not found");
-            return;
-          }
-          writeCharacteristic = service.getCharacteristic(WRITE_UUID);
-          try {
-            g.setCharacteristicNotification(read, true);
-          } catch (SecurityException ignored) {
-          }
-          BluetoothGattDescriptor ccc = read.getDescriptor(CCC_UUID);
-          if (ccc == null) {
-            setStatus("CCC descriptor not found");
-            return;
-          }
-          ccc.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
-          try {
-            g.writeDescriptor(ccc);
-          } catch (SecurityException ignored) {
-          }
+          handler.post(() -> {
+            BluetoothGattService service = g.getService(SERVICE_UUID);
+            if (service == null) {
+              setStatus("TVS service not found");
+              return;
+            }
+            BluetoothGattCharacteristic read = service.getCharacteristic(READ_UUID);
+            if (read == null) {
+              setStatus("Read characteristic not found");
+              return;
+            }
+            writeCharacteristic = service.getCharacteristic(WRITE_UUID);
+            try {
+              g.setCharacteristicNotification(read, true);
+            } catch (SecurityException ignored) {
+            }
+            BluetoothGattDescriptor ccc = read.getDescriptor(CCC_UUID);
+            if (ccc == null) {
+              setStatus("CCC descriptor not found");
+              return;
+            }
+            ccc.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+            try {
+              g.writeDescriptor(ccc);
+            } catch (SecurityException ignored) {
+            }
+          });
         }
 
         @Override
         public void onDescriptorWrite(
             BluetoothGatt g, BluetoothGattDescriptor descriptor, int status) {
-          if (CCC_UUID.equals(descriptor.getUuid())) {
-            setStatus("Connected - waiting for data");
-            setLink("ready");
-            prefs().edit().putBoolean(PREF_CONNECTED, true).apply();
-            BleLink.setWriter(BleController.this::writeToScooter);
-            startStatusLoop();
-          }
+          handler.post(() -> {
+            if (CCC_UUID.equals(descriptor.getUuid())) {
+              setStatus("Connected - waiting for data");
+              setLink("ready");
+              prefs().edit().putBoolean(PREF_CONNECTED, true).apply();
+              BleLink.setWriter(BleController.this::writeToScooter);
+              startStatusLoop();
+            }
+          });
         }
 
         @Override
