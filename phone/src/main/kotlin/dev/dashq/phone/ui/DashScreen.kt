@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -196,7 +197,7 @@ private fun RowScope.NavBarEntry(
         if (onLongClick != null) {
             Modifier.combinedClickable(
                 interactionSource = interactionSource,
-                indication = ripple(),
+                indication = null,
                 onClick = {
                     Haptics.tick(context)
                     onClick()
@@ -210,7 +211,7 @@ private fun RowScope.NavBarEntry(
         } else {
             Modifier.combinedClickable(
                 interactionSource = interactionSource,
-                indication = ripple(),
+                indication = null,
                 onClick = {
                     Haptics.tick(context)
                     onClick()
@@ -222,7 +223,6 @@ private fun RowScope.NavBarEntry(
         modifier =
             Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(16.dp))
                 .then(clickModifier)
                 .padding(vertical = 8.dp)
                 .semantics { this.selected = selected },
@@ -234,7 +234,11 @@ private fun RowScope.NavBarEntry(
             color = if (selected) colors.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
         ) {
             Box(
-                modifier = Modifier.width(56.dp).height(32.dp),
+                modifier =
+                    Modifier
+                        .width(56.dp)
+                        .height(32.dp)
+                        .indication(interactionSource, ripple()),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
