@@ -32,7 +32,7 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 | A2 | Must fix | DONE | Lifecycle | `DashService.onDestroy()` shuts down the singleton controller unsafely |
 | A3 | Must fix | DONE | Data/UI | Ride export/import does main-thread I/O and O(n^2) file work |
 | A4 | Should fix | DONE | Lifecycle | Bond receiver lifecycle is not idempotent |
-| A5 | Should fix | TODO | Protocol | UTF-8 truncation logic is duplicated for nav text |
+| A5 | Should fix | DONE | Protocol | UTF-8 truncation logic is duplicated for nav text |
 | A6 | Should fix | TODO | Performance | Ride speed samples copy the whole list every sample |
 | A7 | Should fix | TODO | Performance | File/settings work runs on caller (often main) thread |
 | A8 | Should fix | TODO | Tests | No automated test for Dash long-press drawer or BLE/service integration |
@@ -86,12 +86,13 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 - Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142.
 
 #### A5. UTF-8 truncation logic is duplicated for nav text
-- Status: `TODO`
-- Where: `phone/src/main/kotlin/dev/dashq/phone/NavigationPacket.kt:56-77`, `phone/src/main/kotlin/dev/dashq/phone/core/SafeText.kt:7-24`
+- Status: `DONE` (2026-12-27)
+- Where: `phone/src/main/kotlin/dev/dashq/phone/NavigationPacket.kt`, `phone/src/main/kotlin/dev/dashq/phone/core/SafeText.kt`
 - What this is: `NavigationPacket.text()` hand-rolls UTF-8 truncation; `SafeText.truncateUtf8()` already implements the same rule.
 - Problem: two implementations for the same boundary-sensitive logic. Concrete case: emoji or multibyte place name near the 17-byte packet limit behaves differently if one path changes.
 - Fix: use one shared helper (`SafeText`) for packet text truncation.
 - If we skip it: edge-case nav text bugs/drift.
+- Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142.
 
 #### A6. Ride speed samples copy the whole list every sample
 - Status: `TODO`

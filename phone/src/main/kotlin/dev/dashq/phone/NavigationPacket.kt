@@ -1,5 +1,6 @@
 package dev.dashq.phone
 
+import dev.dashq.phone.core.SafeText
 import java.nio.charset.StandardCharsets
 
 /**
@@ -60,17 +61,8 @@ object NavigationPacket {
         val packet = ByteArray(20)
         packet[0] = START_TEXT
         packet[1] = DATA_ID_NAVIGATION_TEXT
-
-        var offset = 2
-        var i = 0
-        while (i < instruction.length && offset < 19) {
-            val codePoint = instruction.codePointAt(i)
-            val bytes = String(Character.toChars(codePoint)).toByteArray(StandardCharsets.UTF_8)
-            if (offset + bytes.size > 19) break
-            System.arraycopy(bytes, 0, packet, offset, bytes.size)
-            offset += bytes.size
-            i += Character.charCount(codePoint)
-        }
+        val bytes = SafeText.truncateUtf8(instruction, 17).toByteArray(StandardCharsets.UTF_8)
+        System.arraycopy(bytes, 0, packet, 2, bytes.size)
         packet[19] = 0xFF.toByte()
         return packet
     }
