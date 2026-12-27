@@ -38,7 +38,7 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 | A8 | Should fix | DONE | Tests | No automated test for Dash long-press drawer or BLE/service integration |
 | A9 | Should fix | DONE | UX/state | Quick Settings tile and controller both own connection state |
 | A10 | Should fix | DONE | Docs | Status/docs are stale vs actual code |
-| A11 | Nice to have | TODO | Cleanup | Small dead/unused nav imports after refactor |
+| A11 | Nice to have | DONE | Cleanup | Small dead/unused nav imports after refactor |
 | A12 | Nice to have | TODO | Demo | Demo animation state is global mutable singleton data |
 | A13 | Nice to have | TODO | Privacy | Notification/nav text is logged locally |
 | A14 | Nice to have | TODO | Tests | Missing edge-case coverage for unknown battery ride stats |
@@ -142,12 +142,13 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 ### Nice to have
 
 #### A11. Small dead/unused nav imports after refactor
-- Status: `TODO`
-- Where: `phone/src/main/kotlin/dev/dashq/phone/ui/DashScreen.kt:1-60`
+- Status: `DONE` (2026-12-27)
+- Where: `phone/src/main/kotlin/dev/dashq/phone/ui/DashScreen.kt`
 - What this is: after replacing `NavigationBarItem` with a custom nav entry, some imports may be unused.
 - Problem: small clutter and possible lint warnings.
 - Fix: clean unused imports during next UI touch (`spotlessApply`/lint will also catch).
 - If we skip it: no runtime impact.
+- Verify: build/tests passed after removing unused imports.
 
 #### A12. Demo animation state is global mutable singleton data
 - Status: `TODO`
