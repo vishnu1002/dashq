@@ -47,6 +47,7 @@ object DashCompose {
     fun setDemoActive(active: Boolean) {
         if (active) {
             if (!state.demoActive) preDemoState = state
+            resetDemo()
             state = state.copy(demoActive = true, link = "Demo running")
         } else {
             val previous = preDemoState
@@ -65,16 +66,18 @@ object DashCompose {
     private var demoRideSeconds = 0L
     private var demoDirection = 1
 
+    private fun resetDemo() {
+        demoSpeed = 0.0
+        demoOdometer = 18240.0
+        demoRideKm = 0.0
+        demoRideSeconds = 0L
+        demoDirection = 1
+    }
+
     @JvmStatic
     fun stepDemo(tick: Int) {
         if (!state.demoActive) return
-        if (tick == 0) {
-            demoSpeed = 0.0
-            demoOdometer = 18240.0
-            demoRideKm = 0.0
-            demoRideSeconds = 0L
-            demoDirection = 1
-        }
+        if (tick == 0) resetDemo()
 
         val step = 1.0
         demoSpeed += step * demoDirection

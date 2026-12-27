@@ -39,7 +39,7 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 | A9 | Should fix | DONE | UX/state | Quick Settings tile and controller both own connection state |
 | A10 | Should fix | DONE | Docs | Status/docs are stale vs actual code |
 | A11 | Nice to have | DONE | Cleanup | Small dead/unused nav imports after refactor |
-| A12 | Nice to have | TODO | Demo | Demo animation state is global mutable singleton data |
+| A12 | Nice to have | DONE | Demo | Demo animation state is global mutable singleton data |
 | A13 | Nice to have | TODO | Privacy | Notification/nav text is logged locally |
 | A14 | Nice to have | TODO | Tests | Missing edge-case coverage for unknown battery ride stats |
 
@@ -151,12 +151,13 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 - Verify: build/tests passed after removing unused imports.
 
 #### A12. Demo animation state is global mutable singleton data
-- Status: `TODO`
-- Where: `phone/src/main/kotlin/dev/dashq/phone/ui/DashCompose.kt:68-133`
+- Status: `DONE` (2026-12-27)
+- Where: `phone/src/main/kotlin/dev/dashq/phone/ui/DashCompose.kt`
 - What this is: demo counters are mutable top-level singleton fields reset only on `tick == 0`.
 - Problem: demo restart/toggle can behave oddly.
 - Fix: keep demo state in a small holder/reset when demo is activated.
 - If we skip it: minor demo-only glitch.
+- Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142.
 
 #### A13. Notification/nav text is logged locally
 - Status: `TODO`
