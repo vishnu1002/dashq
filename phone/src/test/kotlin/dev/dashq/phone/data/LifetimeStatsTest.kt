@@ -75,4 +75,19 @@ class LifetimeStatsTest {
         assertEquals(0.0, stats.averageKmPerPercent, 0.001)
         assertEquals(10.0, stats.totalKm, 0.001)
     }
+
+    @Test
+    fun mixedKnownAndUnknownBatteryUsesOnlyKnownDrop() {
+        val stats =
+            LifetimeStats.from(
+                listOf(
+                    ride(1000, km = 10.0, seconds = 100, top = 40, eco = 5.0, power = 5.0, batteryStart = -1, batteryEnd = -1),
+                    ride(2000, km = 8.0, seconds = 100, top = 40, eco = 5.0, power = 3.0, batteryStart = 90, batteryEnd = 80),
+                ),
+            )
+
+        // total km / known battery drop only
+        assertEquals(18.0 / 10.0, stats.averageKmPerPercent, 0.001)
+        assertEquals(18.0, stats.totalKm, 0.001)
+    }
 }

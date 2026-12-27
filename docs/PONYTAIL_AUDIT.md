@@ -41,7 +41,7 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 | A11 | Nice to have | DONE | Cleanup | Small dead/unused nav imports after refactor |
 | A12 | Nice to have | DONE | Demo | Demo animation state is global mutable singleton data |
 | A13 | Nice to have | DONE | Privacy | Notification/nav text is logged locally |
-| A14 | Nice to have | TODO | Tests | Missing edge-case coverage for unknown battery ride stats |
+| A14 | Nice to have | DONE | Tests | Missing edge-case coverage for unknown battery ride stats |
 
 ## Findings
 
@@ -169,12 +169,13 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 - Verify: reduced nav dump to `Log.d`; build/tests passed. Full text still present in debug-level dump and local TX logs.
 
 #### A14. Missing edge-case coverage for unknown battery ride stats
-- Status: `TODO`
-- Where: `phone/src/main/java/dev/dashq/phone/BleController.java:696-749`, `906-936`, tests under `phone/src/test/kotlin/dev/dashq/phone/data/` and `core/`
+- Status: `DONE` (2026-12-27)
+- Where: `phone/src/test/kotlin/dev/dashq/phone/data/LifetimeStatsTest.kt`
 - What this is: ride save uses `rideStartBattery`/`lastBatteryPct` which may be unknown (`-1`).
 - Problem: stats/range behavior can regress around unknown battery values.
 - Fix: add focused tests for save/aggregation when battery values are missing.
 - If we skip it: bad stats, not data loss.
+- Verify: added `mixedKnownAndUnknownBatteryUsesOnlyKnownDrop()`; LifetimeStats tests + full suite passed; debug APK installed on A142.
 
 ## Verification notes (2026-12-27)
 
