@@ -1,5 +1,7 @@
 package dev.dashq.phone.ui
 
+import android.Manifest
+import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -177,7 +180,43 @@ fun SettingsContent(state: DashUiState, actions: DashActions) {
             )
         }
 
-        SettingsSection("Permissions") {
+        SettingsSection("Permissions & access") {
+            val context = LocalContext.current
+            val bluetoothGranted =
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                        context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                } else {
+                    context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                }
+            val notificationsGranted =
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                } else {
+                    true
+                }
+            val listenerEnabled =
+                Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+                    ?.contains(context.packageName) == true
+
+            PermissionRow(
+                title = "Bluetooth",
+                detail = "Connect to the scooter cluster over BLE.",
+                status = if (bluetoothGranted) "Granted" else "Not granted",
+                statusColor = if (bluetoothGranted) DashColors.Online else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            PermissionRow(
+                title = "Notifications",
+                detail = "Show dashq alerts on this phone.",
+                status = if (notificationsGranted) "Granted" else "Not granted",
+                statusColor = if (notificationsGranted) DashColors.Online else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            PermissionRow(
+                title = "Notification access",
+                detail = "Special access so caller and Google Maps info can be forwarded to the cluster.",
+                status = if (listenerEnabled) "Allowed" else "Off",
+                statusColor = if (listenerEnabled) DashColors.Online else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             OutlinedButton(
                 onClick = { tap { actions.openNotificationAccess() } },
                 modifier = Modifier.fillMaxWidth().height(44.dp),
@@ -188,10 +227,10 @@ fun SettingsContent(state: DashUiState, actions: DashActions) {
             ) {
                 Icon(Icons.Rounded.Notifications, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Notification access", style = MaterialTheme.typography.labelLarge)
+                Text("Open notification access", style = MaterialTheme.typography.labelLarge)
             }
             Text(
-                "Needed for caller info and Google Maps navigation on the cluster.",
+                "Bluetooth/notification permissions are requested when needed. Notification access is a system setting.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -359,6 +398,35 @@ private fun serviceStatusText(remainingKm: Int): String = when {
     remainingKm == -1 -> "not set"
     remainingKm <= 0 -> "DUE"
     else -> "$remainingKm km to go"
+}
+
+@Composable
+private fun PermissionRow(
+    title: String,
+    detail: String,
+    status: String,
+    statusColor: Color,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            text = status,
+            style = MaterialTheme.typography.labelMedium,
+            color = statusColor,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
 }
 
 @Composable

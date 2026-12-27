@@ -349,7 +349,7 @@ class DashScreenTest {
         compose.onNodeWithText("Settings").performClick()
 
         val y =
-            listOf("ALERTS", "MAINTENANCE", "PERMISSIONS", "DEMO", "DEBUG LOGS")
+            listOf("ALERTS", "MAINTENANCE", "PERMISSIONS & ACCESS", "DEMO", "DEBUG LOGS")
                 .map { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
         assertEquals(y.sorted(), y)
     }
@@ -375,7 +375,7 @@ class DashScreenTest {
         clickText("Reset service")
         assertEquals(1, actions.serviceResets)
 
-        clickText("Notification access")
+        clickText("Open notification access")
         assertEquals(1, actions.notificationAccessOpened)
     }
 
