@@ -9,13 +9,28 @@ workspace repository that holds the Morphe tooling.
 
 ## Requirements
 
-- JDK 21
-- Android SDK platform 37 and build-tools 36
+- JDK 25 (LTS)
+- Android SDK API 37 platform and build-tools 36.0.0+ (AGP may install its default build-tools)
 - `adb` (only to install on a device)
 
-The workspace-root `env.ps1` sets up the JDK and SDK for the current shell.
+On Windows, the workspace-root `env.ps1` sets up the JDK and SDK for the current shell. On Linux, export `ANDROID_HOME` and `JAVA_HOME` (see below).
 
 ## Build, test, install
+
+Linux:
+
+```bash
+export JAVA_HOME="/usr/lib/jvm/java-25-openjdk-amd64"
+export ANDROID_HOME="$HOME/Android/Sdk"
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+
+chmod +x ./gradlew
+./gradlew :phone:testDebugUnitTest
+./gradlew :phone:assembleDebug
+adb install -r phone/build/outputs/apk/debug/phone-debug.apk
+```
+
+Windows (PowerShell):
 
 ```powershell
 cd D:\Workspace\DEV\morphe
@@ -93,10 +108,12 @@ status packet.
 
 - `docs/STATUS.md` - what works, what is planned, what cannot work
 - `docs/MIGRATION_PLAN.md` - Java to Kotlin/Compose migration and task tracker
+- `docs/REDESIGN_PLAN.md` - full-screen TFT UI redesign spec and task tracker
 - `docs/CODE_REVIEW.md` - known bugs and improvements
 - `docs/reference-links.md` - Android/Compose documentation links for the UI work
 - `docs/android-skills.md` - installed Android agent skills and their source
 - `docs/testing.md` - test strategy, commands and coverage
 - `docs/emulator.md` - headless emulator setup for UI work and screenshots
 - `docs/performance.md` - Compose performance audit and follow-ups
+- `docs/PONYTAIL_AUDIT.md` - ponytail whole-repo audit findings and fix-tracking backlog
 - `AGENTS.md` - instructions for coding agents working in this repo

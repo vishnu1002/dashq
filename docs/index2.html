@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>dashq — Full-Screen TFT Dash</title>
+
+  <!-- Google Fonts: Barlow Condensed (700/800) & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Barlow Condensed"', 'sans-serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#050505',
+            surface: '#111114',
+            wire: 'rgba(255,255,255,0.09)',
+            eco: '#2563EB',
+            pwr: '#FF6600',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --accent: #3B82F6;
+      --accent-deep: #1E3A8A;
+      --accent-glow: rgba(37, 99, 235, 0.35);
+      --fill-pct: 0%;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #020203;
+      color: #F4F4F5;
+      font-family: 'Inter', system-ui, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    @media (min-width: 640px) {
+      body {
+        padding: 20px 16px;
+        background-image: radial-gradient(circle at 50% 80%, rgba(255,255,255,0.04), transparent 55%);
+      }
+    }
+    /* Dynamic thick rising kinetic speed fill (GPU-accelerated, zero layout lag) */
+    #speedFill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      transform-origin: bottom center;
+      transform: scaleY(0);
+      will-change: transform, opacity;
+      background: linear-gradient(180deg, var(--accent) 0%, var(--accent-deep) 52%, #050505 100%);
+      transition: transform 55ms linear, background 220ms ease, opacity 140ms ease;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Subtle dark scanline texture for real TFT depth */
+    .tft-scanlines {
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent,
+        transparent 3px,
+        rgba(0, 0, 0, 0.22) 4px
+      );
+      pointer-events: none;
+    }
+
+    /* Massive centerpiece speed numeral — fixed static size */
+    #speedValue {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: clamp(148px, 42vw, 210px);
+      line-height: 0.82;
+      letter-spacing: -0.025em;
+    }
+
+    /* Sleek translucent throttle slider */
+    input[type="range"].throttle {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].throttle::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 14px var(--accent-glow);
+      transition: transform 120ms ease, border-color 200ms ease;
+    }
+    input[type="range"].throttle::-webkit-slider-thumb:active {
+      transform: scale(1.22);
+    }
+    input[type="range"].throttle::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body data-mode="ECO">
+  <!-- Phone Frame Container -->
+  <div id="appFrame" class="relative w-full max-w-[420px] h-[100dvh] sm:h-[852px] sm:rounded-[34px] bg-obsidian sm:border sm:border-white/10 sm:shadow-[0_32px_100px_rgba(0,0,0,0.95)] overflow-hidden flex flex-col">
+
+    <!-- ==================== DASH TAB VIEW ==================== -->
+    <div id="viewDash" class="relative w-full h-full flex flex-col overflow-hidden">
+      <!-- FULL-SCREEN DYNAMIC THICK SPEED FILL -->
+      <div id="speedFill" style="opacity: 0;"></div>
+      <div class="tft-scanlines absolute inset-0 z-[2]"></div>
+
+      <!-- RAZOR-SHARP LEFT & RIGHT TFT TICK RAILS -->
+      <div id="leftTicks" class="pointer-events-none absolute left-0 top-20 bottom-44 z-[3] flex flex-col-reverse justify-between items-start pl-0"></div>
+      <div id="rightTicks" class="pointer-events-none absolute right-0 top-20 bottom-44 z-[3] flex flex-col-reverse justify-between items-end pr-0"></div>
+
+      <!-- 2. PURE CENTERPIECE SPEEDOMETER (Nothing else in the middle) -->
+      <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-6 -mt-8 select-none">
+        <div id="speedValue" class="pointer-events-none text-white tabular-nums drop-shadow-[0_12px_40px_rgba(0,0,0,0.85)]">0</div>
+        <div class="pointer-events-none text-[11px] font-semibold tracking-[0.36em] text-white/60 uppercase mt-3">KM/H</div>
+        <button id="modePill" onclick="toggleMode()" class="mt-4 px-3.5 py-1 rounded-full bg-transparent border border-[#3B82F6] text-[10px] font-bold tracking-[0.18em] uppercase text-[#3B82F6] active:scale-95 transition-all cursor-pointer">
+          ECO
+        </button>
+      </main>
+
+      <!-- 3. DISCREET THROTTLE SLIDER + SIM PILL + ULTRA-THIN BOTTOM ROW -->
+      <section class="relative z-10 px-5 pb-24 flex flex-col gap-3.5 shrink-0">
+
+        <!-- Sleek Throttle Slider + SIM Toggle -->
+        <div class="flex items-center gap-3">
+          <input id="throttleSlider" type="range" min="0" max="80" value="0" step="1" class="throttle flex-1" aria-label="Throttle speed slider" />
+          <!-- DEMO ONLY (HTML PROTOTYPE): Do NOT build this SIM button in the actual Android/Kotlin app. -->
+          <button id="simBtn" onclick="toggleSim()" class="shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[10px] font-bold tracking-[0.14em] uppercase text-white hover:bg-white/20 active:scale-95 transition-all cursor-pointer">
+            <svg id="simIconPlay" class="w-2.5 h-2.5 fill-current" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+            <svg id="simIconPause" class="w-2.5 h-2.5 fill-current hidden" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+            <span id="simLabel">SIM</span>
+          </button>
+        </div>
+
+        <!-- 3-Column Stacked Telemetry Row: TRIP | RANGE + BATTERY | ODO -->
+        <div class="grid grid-cols-3 items-start pt-1 tabular-nums">
+          <!-- Left: TRIP -->
+          <div class="flex flex-col items-start">
+            <span class="text-[12px] font-semibold text-white tracking-[0.04em]"><span id="miniTripVal">0.0</span> <span class="text-[9px] font-medium text-white/55">KM</span></span>
+            <span id="miniTripLabel" class="text-[9px] font-medium tracking-[0.14em] uppercase text-white/50 mt-0.5">TRIP</span>
+          </div>
+
+          <!-- Center: Range + Battery % Icon -->
+          <div class="flex flex-col items-center">
+            <span class="text-[12px] font-semibold text-white tracking-[0.04em]">58.0 <span class="text-[9px] font-medium text-white/55">KM</span></span>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <div class="relative w-4 h-2 rounded-[1.5px] border border-white/45 p-[1px] flex items-center">
+                <div class="h-full rounded-[0.5px] bg-white" style="width: 55%;"></div>
+                <div class="absolute -right-[2px] top-1/2 -translate-y-1/2 w-[1.5px] h-[3px] rounded-r-[0.5px] bg-white/45"></div>
+              </div>
+              <span class="text-[9px] font-medium tracking-[0.06em] text-white/55">55%</span>
+            </div>
+          </div>
+
+          <!-- Right: ODO -->
+          <div class="flex flex-col items-end">
+            <span class="text-[12px] font-semibold text-white tracking-[0.04em]">18259.8 <span class="text-[9px] font-medium text-white/55">KM</span></span>
+            <span class="text-[9px] font-medium tracking-[0.14em] uppercase text-white/50 mt-0.5">ODO</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== HISTORY TAB VIEW ==================== -->
+    <div id="viewHistory" class="hidden relative w-full h-full flex-col bg-obsidian overflow-hidden">
+      <!-- Subtle Header -->
+      <header class="px-5 pt-7 pb-3 flex items-center justify-between shrink-0">
+        <div>
+          <h1 class="font-display text-[32px] font-bold tracking-tight leading-none text-white">HISTORY</h1>
+        </div>
+        <button id="historyDemoBadge" onclick="switchTab('settings')" class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-semibold tracking-wider text-zinc-300 uppercase cursor-pointer">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Demo running</span>
+        </button>
+      </header>
+
+      <!-- Scrollable Content -->
+      <div class="no-scrollbar flex-1 overflow-y-auto px-5 pb-28 flex flex-col gap-3">
+        <!-- Hero Summary Card -->
+        <div class="rounded-3xl bg-white/[0.04] border border-white/[0.09] p-4 flex flex-col gap-3.5">
+          <div class="grid grid-cols-3 gap-2 tabular-nums">
+            <div>
+              <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Rides</div>
+              <div class="font-display text-[36px] font-bold leading-none text-white mt-1">8</div>
+            </div>
+            <div>
+              <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Distance</div>
+              <div class="font-display text-[36px] font-bold leading-none text-white mt-1">96.0<span class="text-[16px] font-medium text-zinc-400 ml-0.5">km</span></div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Top</div>
+              <div class="font-display text-[36px] font-bold leading-none text-white mt-1">51<span class="text-[14px] font-medium text-zinc-400 ml-0.5">km/h</span></div>
+            </div>
+          </div>
+
+          <!-- Visual ECO / POWER Split Bar -->
+          <div class="flex flex-col gap-1.5">
+            <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden flex">
+              <div class="h-full bg-[#3B82F6]" style="width: 70%;"></div>
+              <div class="h-full bg-[#FF6600]" style="width: 30%;"></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] font-medium tabular-nums text-zinc-400">
+              <div class="flex items-center gap-2">
+                <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#3B82F6]"></span>ECO 67.2 km</span>
+                <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#FF6600]"></span>PWR 28.8 km</span>
+              </div>
+              <span class="text-zinc-300 font-semibold">1.55 km/%</span>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-white/[0.06] flex items-center justify-between text-[10px] text-zinc-400 tabular-nums">
+            <span class="uppercase tracking-[0.12em] text-zinc-500">Total distance</span>
+            <span class="text-zinc-200 font-semibold">248m 48s</span>
+          </div>
+        </div>
+
+        <!-- Day-Grouped Ride Cards -->
+        <div id="historyList" class="flex flex-col gap-4"></div>
+      </div>
+    </div>
+
+    <!-- ==================== SETTINGS TAB VIEW ==================== -->
+    <div id="viewSettings" class="hidden relative w-full h-full flex-col bg-obsidian overflow-hidden">
+      <header class="px-5 pt-7 pb-3 flex items-center justify-between shrink-0">
+        <div>
+          <h1 class="font-display text-[32px] font-bold tracking-tight leading-none text-white">SETTINGS</h1>
+        </div>
+        <button id="settingsDemoBadge" onclick="toggleDemoMode()" class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-semibold tracking-wider text-zinc-300 uppercase cursor-pointer">
+          <span id="settingsDemoDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="settingsDemoText">Demo running</span>
+        </button>
+      </header>
+
+      <div class="no-scrollbar flex-1 overflow-y-auto px-5 pb-28 flex flex-col gap-4">
+
+        <!-- Alerts -->
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500 px-1">Alerts</span>
+          <div class="rounded-3xl bg-white/[0.04] border border-white/[0.09] p-4 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[13px] font-semibold text-white">Overspeed limit</span>
+              <span class="text-[10px] text-zinc-500">blank = off</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1">
+                <input id="overspeedInput" type="number" value="80" placeholder="Off" class="w-full rounded-2xl bg-black/50 border border-white/15 px-3.5 py-2.5 pr-12 text-[14px] font-semibold text-white tabular-nums focus:outline-none focus:border-white/50" />
+                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[10px] font-medium text-zinc-500 uppercase">km/h</span>
+              </div>
+              <button onclick="saveOverspeed()" class="px-4 py-2.5 rounded-2xl bg-white text-black text-[12px] font-bold flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Save</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Maintenance -->
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500 px-1">Maintenance</span>
+          <div class="rounded-3xl bg-white/[0.04] border border-white/[0.09] p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[13px] font-semibold text-white">Service interval</span>
+              <span class="text-[10px] text-zinc-500 tabular-nums">last: 18259.8 km</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1">
+                <input id="serviceInput" type="number" value="6000" class="w-full rounded-2xl bg-black/50 border border-white/15 px-3.5 py-2.5 pr-10 text-[14px] font-semibold text-white tabular-nums focus:outline-none focus:border-white/50" />
+                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[10px] font-medium text-zinc-500 uppercase">km</span>
+              </div>
+              <button onclick="saveServiceInterval()" class="px-4 py-2.5 rounded-2xl bg-white text-black text-[12px] font-bold flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Save</span>
+              </button>
+            </div>
+            <button onclick="showToast('Service point reset to 18259.8 km')" class="w-full py-2.5 rounded-2xl bg-white/[0.05] border border-white/10 text-[12px] font-semibold text-zinc-200 flex items-center justify-center gap-2 hover:bg-white/10 active:scale-95 transition-all cursor-pointer">
+              <svg class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+              <span>Reset service</span>
+            </button>
+            <p class="text-[11px] text-zinc-500 leading-relaxed">Records the current odometer as the last service point, so the reminder counts from now.</p>
+          </div>
+        </div>
+
+        <!-- Permissions -->
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500 px-1">Permissions</span>
+          <div class="rounded-3xl bg-white/[0.04] border border-white/[0.09] p-4 flex flex-col gap-2.5">
+            <button onclick="showToast('Notification access granted')" class="w-full py-2.5 rounded-2xl bg-white/[0.06] border border-white/15 text-[12px] font-semibold text-white flex items-center justify-center gap-2 hover:bg-white/10 active:scale-95 transition-all cursor-pointer">
+              <svg class="w-3.5 h-3.5 text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+              <span>Notification access</span>
+            </button>
+            <p class="text-[11px] text-zinc-500 leading-relaxed">Needed for caller info and Google Maps navigation on the cluster.</p>
+          </div>
+        </div>
+
+        <!-- Demo -->
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500 px-1">Demo</span>
+          <div class="rounded-3xl bg-white/[0.04] border border-white/[0.09] p-4 flex flex-col gap-3">
+            <p class="text-[11px] text-zinc-400 leading-relaxed">Fills the dashboard with animated speed, battery and ride values to preview the UI. Nothing is sent to the scooter.</p>
+            <button id="demoToggleBtn" onclick="toggleDemoMode()" class="w-full py-2.5 rounded-2xl bg-white/[0.06] border border-white/15 text-[12px] font-semibold text-white flex items-center justify-center gap-2 hover:bg-white/10 active:scale-95 transition-all cursor-pointer">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              <span id="demoToggleLabel">Stop demo</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Debug Logs -->
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500 px-1">Debug logs</span>
+          <div class="rounded-3xl bg-white/[0.04] border border-white/[0.09] p-4 flex items-center justify-between">
+            <div>
+              <div class="text-[13px] font-semibold text-white">Debug logs</div>
+              <div class="text-[11px] text-zinc-500 mt-0.5">Show the BLE log console</div>
+            </div>
+            <button id="debugToggle" onclick="toggleDebugLogs()" role="switch" aria-checked="false" class="relative w-12 h-7 rounded-full bg-white/10 border border-white/15 transition-colors cursor-pointer">
+              <span id="debugThumb" class="absolute top-1 left-1 w-5 h-5 rounded-full bg-zinc-400 transition-transform duration-200"></span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 4. FLOATING MATERIAL 3 EXPRESSIVE BOTTOM NAV -->
+    <nav class="absolute bottom-4 left-4 right-4 z-20 flex items-center justify-around px-2 py-1.5 rounded-full bg-surface/80 backdrop-blur-xl border border-white/10 shadow-[0_14px_36px_rgba(0,0,0,0.85)]">
+      <button id="navHistoryBtn" onclick="switchTab('history')" class="flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full text-zinc-400 hover:text-white transition-all cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+        <span class="text-[11px] font-medium tracking-wide">History</span>
+      </button>
+
+      <button id="dashNavBtn" onclick="switchTab('dash')" onpointerdown="startDashHold()" onpointerup="cancelDashHold()" onpointerleave="cancelDashHold()" onpointercancel="cancelDashHold()" oncontextmenu="return false;" title="Hold for Ride details" class="flex items-center gap-1.5 px-5 py-2 rounded-full bg-white text-black font-semibold shadow-sm active:scale-95 transition-all cursor-pointer select-none">
+        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+        <span class="text-[11px] tracking-wide">Dash</span>
+      </button>
+
+      <button id="navSettingsBtn" onclick="switchTab('settings')" class="flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full text-zinc-400 hover:text-white transition-all cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        <span class="text-[11px] font-medium tracking-wide">Settings</span>
+      </button>
+    </nav>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="pointer-events-none opacity-0 translate-y-3 absolute top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-white/95 text-black text-[11px] font-semibold shadow-xl whitespace-nowrap transition-all duration-200">
+      Ready
+    </div>
+
+    <!-- RIDE DETAILS BACKDROP & SHEET -->
+    <div id="drawerBackdrop" onclick="closeDrawer()" class="pointer-events-none opacity-0 absolute inset-0 z-30 bg-black/65 backdrop-blur-sm transition-opacity duration-200"></div>
+    <aside id="detailsSheet" class="absolute left-0 right-0 bottom-0 z-40 max-h-[82%] translate-y-full rounded-t-[28px] bg-[#0E0E12]/95 backdrop-blur-2xl border-t border-white/15 shadow-[0_-20px_60px_rgba(0,0,0,0.9)] flex flex-col transition-transform duration-300">
+      <div class="pt-3 pb-3 px-5 flex flex-col items-center shrink-0 border-b border-white/10">
+        <div class="w-10 h-1 rounded-full bg-white/25 mb-3"></div>
+        <div class="w-full flex items-center justify-between">
+          <div>
+            <h2 class="text-[15px] font-semibold text-white tracking-tight">Ride details</h2>
+            <p class="text-[11px] text-zinc-400 mt-0.5">Cluster <span class="text-zinc-200 font-medium">TVSiQUBEBA529</span> · Rider: <span id="sheetRiderName" class="text-white font-medium">dashq</span></p>
+          </div>
+          <button onclick="closeDrawer()" class="px-3 py-1 rounded-full bg-white/10 text-[11px] font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer">Done</button>
+        </div>
+      </div>
+      <div class="no-scrollbar overflow-y-auto px-5 py-4 flex flex-col gap-3.5 pb-8">
+        <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3.5 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span id="sheetStatusDot" class="w-2.5 h-2.5 rounded-full bg-zinc-500"></span>
+              <div>
+                <div class="text-[13px] font-semibold text-white">TVSiQUBEBA529</div>
+                <div id="sheetConnText" class="text-[11px] text-zinc-400">Disconnected</div>
+              </div>
+            </div>
+            <button id="ignitionBtn" onclick="toggleIgnition()" class="px-3 py-1.5 rounded-full bg-white/5 border border-white/15 text-[11px] font-semibold tracking-wider text-zinc-300 active:scale-95 transition-all cursor-pointer">
+              IGN: <span id="ignitionLabel">OFF</span>
+            </button>
+          </div>
+          <button id="connToggleBtn" onclick="setConnection(!isConnected)" class="w-full py-2.5 rounded-xl bg-white text-black text-[12px] font-semibold active:scale-95 transition-all cursor-pointer">Connect</button>
+        </div>
+        <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3.5 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">This Ride</span>
+            <span id="rideSummaryText" class="text-[12px] font-semibold text-white tabular-nums">0.00 km · 0m 00s</span>
+          </div>
+          <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="rounded-xl bg-black/40 border border-white/5 p-2">
+              <div class="text-[9px] uppercase tracking-wider text-zinc-500">Avg</div>
+              <div id="rideAvg" class="text-[14px] font-bold text-white tabular-nums mt-0.5">0.0</div>
+            </div>
+            <div class="rounded-xl bg-black/40 border border-white/5 p-2">
+              <div class="text-[9px] uppercase tracking-wider text-zinc-500">Top</div>
+              <div id="rideTop" class="text-[14px] font-bold text-white tabular-nums mt-0.5">0</div>
+            </div>
+            <div class="rounded-xl bg-black/40 border border-white/5 p-2">
+              <div class="text-[9px] uppercase tracking-wider text-zinc-500">0–30</div>
+              <div id="stat030" class="text-[14px] font-bold text-zinc-300 tabular-nums mt-0.5">--</div>
+            </div>
+            <div class="rounded-xl bg-black/40 border border-white/5 p-2">
+              <div class="text-[9px] uppercase tracking-wider text-zinc-500">0–60</div>
+              <div id="stat060" class="text-[14px] font-bold text-zinc-300 tabular-nums mt-0.5">--</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-[11px] pt-0.5">
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-black/30">
+              <span class="text-[#3B82F6] font-semibold">ECO</span>
+              <span id="statEco" class="text-zinc-300 tabular-nums">0.00 km / 0s</span>
+            </div>
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-black/30">
+              <span class="text-[#FF6600] font-semibold">POWER</span>
+              <span id="statPwr" class="text-zinc-300 tabular-nums">0.00 km / 0s</span>
+            </div>
+          </div>
+        </div>
+        <!-- Compact Vehicle Specs Row -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+            <div class="text-[9px] uppercase tracking-wider text-zinc-500">Efficiency</div>
+            <div class="text-[13px] font-semibold text-white mt-1 tabular-nums">1.07 km/%</div>
+            <div class="text-[9px] text-zinc-400 mt-0.5">full 105 km</div>
+          </div>
+          <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+            <div class="text-[9px] uppercase tracking-wider text-zinc-500">Speed Limit</div>
+            <div class="text-[13px] font-semibold text-white mt-1 tabular-nums">80 km/h</div>
+            <div class="text-[9px] text-zinc-400 mt-0.5">capped</div>
+          </div>
+          <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+            <div class="text-[9px] uppercase tracking-wider text-zinc-500">Service</div>
+            <div class="text-[13px] font-semibold text-zinc-300 mt-1">not set</div>
+            <div class="text-[9px] text-zinc-500 mt-0.5">reminder</div>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3.5 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Trip Meters</span>
+            <button onclick="resetActiveTrip()" class="text-[11px] font-semibold text-zinc-400 hover:text-white transition-colors cursor-pointer">Reset Active</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="tripBtnA" onclick="selectTrip('A')" class="p-2.5 rounded-xl bg-white text-black text-left transition-all cursor-pointer">
+              <div class="text-[10px] font-bold uppercase tracking-wider opacity-70">Trip A</div>
+              <div class="text-[18px] font-bold tabular-nums mt-0.5"><span id="tripValA">0.0</span> km</div>
+            </button>
+            <button id="tripBtnB" onclick="selectTrip('B')" class="p-2.5 rounded-xl bg-black/40 border border-white/10 text-zinc-300 text-left transition-all cursor-pointer">
+              <div class="text-[10px] font-bold uppercase tracking-wider opacity-70">Trip B</div>
+              <div class="text-[18px] font-bold tabular-nums mt-0.5"><span id="tripValB">0.0</span> km</div>
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="riderInput" type="text" value="dashq" placeholder="Rider name" class="flex-1 rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-[13px] text-white placeholder-zinc-500 focus:outline-none focus:border-white/50" />
+          <button onclick="sendRiderName()" class="px-5 py-2.5 rounded-xl bg-white text-black text-[12px] font-bold tracking-wide active:scale-95 transition-all cursor-pointer">Send</button>
+        </div>
+      </div>
+    </aside>
+
+  <script>
+    // Core Dash State
+    const MAX_SPEED = 80;
+    const TOTAL_TICKS = 18;
+    let speed = 0;
+    let mode = 'ECO';
+    let isConnected = false;
+    let isIgnitionOn = false;
+    let activeTrip = 'A';
+    let tripMeters = { A: 0.0, B: 0.0 };
+    let odoKm = 18259.8;
+    let rideDistKm = 0.0;
+    let rideElapsedSec = 0;
+    let topSpeed = 0;
+    let ecoDist = 0, ecoSec = 0;
+    let pwrDist = 0, pwrSec = 0;
+    let simTimer = null;
+    let simPhase = 0;
+    let toastTimer = null;
+    let isSimulating = false;
+
+    // Build edge tick rails
+    const leftTicksEl = document.getElementById('leftTicks');
+    const rightTicksEl = document.getElementById('rightTicks');
+    for (let i = 0; i < TOTAL_TICKS; i++) {
+      const lTick = document.createElement('div');
+      lTick.className = 'w-2 h-[1.5px] bg-white/15 transition-all duration-100';
+      leftTicksEl.appendChild(lTick);
+
+      const rTick = document.createElement('div');
+      rTick.className = 'w-2 h-[1.5px] bg-white/15 transition-all duration-100';
+      rightTicksEl.appendChild(rTick);
+    }
+
+    // Long-press Dash button to open Ride details drawer
+    let activeTab = 'dash';
+    let demoRunning = true;
+    let debugEnabled = false;
+    let dashHoldTimer = null;
+    function startDashHold() {
+      if (activeTab !== 'dash') return;
+      cancelDashHold();
+      dashHoldTimer = setTimeout(() => {
+        openDrawer();
+      }, 450);
+    }
+    function cancelDashHold() {
+      if (dashHoldTimer) {
+        clearTimeout(dashHoldTimer);
+        dashHoldTimer = null;
+      }
+    }
+
+    // Tab switching (Dash | History | Settings)
+    function switchTab(tab) {
+      activeTab = tab;
+      document.getElementById('viewDash').classList.toggle('hidden', tab !== 'dash');
+      document.getElementById('viewHistory').classList.toggle('hidden', tab !== 'history');
+      document.getElementById('viewHistory').classList.toggle('flex', tab === 'history');
+      document.getElementById('viewSettings').classList.toggle('hidden', tab !== 'settings');
+      document.getElementById('viewSettings').classList.toggle('flex', tab === 'settings');
+
+      const activeClass = 'flex items-center justify-center gap-1.5 px-5 py-2 rounded-full bg-white text-black font-semibold shadow-sm active:scale-95 transition-all cursor-pointer select-none';
+      const inactiveClass = 'flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-full text-zinc-400 hover:text-white transition-all cursor-pointer select-none';
+
+      document.getElementById('dashNavBtn').className = tab === 'dash' ? activeClass : inactiveClass;
+      document.getElementById('navHistoryBtn').className = tab === 'history' ? activeClass : inactiveClass;
+      document.getElementById('navSettingsBtn').className = tab === 'settings' ? activeClass : inactiveClass;
+    }
+
+    // History data & interactive expandable accordion
+    const historyDays = [
+      {
+        day: 'Thursday', date: '24 Dec 2026', count: '1 ride', expanded: false,
+        ride: {
+          time: '8:14 pm', summary: '8.4 km · 22m 24s', started: '8:14 pm', ended: '8:42 pm',
+          elapsed: '28m 00s', avg: '18.2 km/h', top: '42 km/h', eco: '6.1 km', pwr: '2.3 km',
+          battery: '88% → 82%', expanded: false
+        }
+      },
+      { day: 'Wednesday', date: '23 Dec 2026', count: '1 ride', expanded: false, ride: { time: '6:05 pm', summary: '14.2 km · 34m 10s', started: '6:05 pm', ended: '6:39 pm', elapsed: '34m 10s', avg: '24.9 km/h', top: '51 km/h', eco: '9.8 km', pwr: '4.4 km', battery: '76% → 62%', expanded: false } },
+      { day: 'Tuesday', date: '22 Dec 2026', count: '1 ride', expanded: false, ride: { time: '9:12 am', summary: '11.6 km · 29m 05s', started: '9:12 am', ended: '9:41 am', elapsed: '29m 05s', avg: '23.9 km/h', top: '47 km/h', eco: '8.4 km', pwr: '3.2 km', battery: '94% → 84%', expanded: false } },
+      { day: 'Sunday', date: '20 Dec 2026', count: '1 ride', expanded: false, ride: { time: '5:30 pm', summary: '19.8 km · 48m 12s', started: '5:30 pm', ended: '6:18 pm', elapsed: '48m 12s', avg: '24.6 km/h', top: '49 km/h', eco: '14.0 km', pwr: '5.8 km', battery: '82% → 64%', expanded: false } },
+      { day: 'Thursday', date: '17 Dec 2026', count: '1 ride', expanded: false, ride: { time: '7:48 pm', summary: '10.2 km · 25m 40s', started: '7:48 pm', ended: '8:14 pm', elapsed: '25m 40s', avg: '23.8 km/h', top: '44 km/h', eco: '7.5 km', pwr: '2.7 km', battery: '68% → 59%', expanded: false } },
+      { day: 'Sunday', date: '13 Dec 2026', count: '1 ride', expanded: false, ride: { time: '4:15 pm', summary: '16.5 km · 41m 20s', started: '4:15 pm', ended: '4:56 pm', elapsed: '41m 20s', avg: '24.0 km/h', top: '48 km/h', eco: '11.1 km', pwr: '5.4 km', battery: '90% → 74%', expanded: false } },
+      { day: 'Monday', date: '7 Dec 2026', count: '1 ride', expanded: false, ride: { time: '8:20 am', summary: '15.3 km · 38m 50s', started: '8:20 am', ended: '8:59 am', elapsed: '38m 50s', avg: '23.6 km/h', top: '46 km/h', eco: '10.3 km', pwr: '5.0 km', battery: '100% → 86%', expanded: false } }
+    ];
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      list.innerHTML = historyDays.map((d, idx) => `
+        <section class="flex flex-col gap-1.5">
+          <!-- Day & Date header outside the card -->
+          <div class="px-1 flex items-baseline justify-between">
+            <div class="flex items-baseline gap-2">
+              <h2 class="text-[12px] font-semibold text-white tracking-wide">${d.day}</h2>
+              <span class="text-[11px] text-zinc-500">${d.date}</span>
+            </div>
+            <span class="text-[10px] font-medium text-zinc-500">${d.count}</span>
+          </div>
+
+          <!-- Ride Card -->
+          <div class="rounded-3xl bg-white/[0.04] border border-white/[0.09] overflow-hidden transition-all">
+            <button onclick="toggleRide(${idx})" class="w-full px-4 py-3.5 flex items-center justify-between text-left cursor-pointer active:bg-white/[0.03]">
+              <div>
+                <div class="text-[15px] font-semibold text-white tabular-nums">${d.ride.time}</div>
+                <div class="text-[11px] text-zinc-400 mt-0.5 tabular-nums">${d.ride.summary}</div>
+              </div>
+              <svg class="w-4 h-4 text-zinc-400 transition-transform duration-200 ${d.ride.expanded ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </button>
+            ${d.ride.expanded ? `
+              <div class="px-4 pb-4 pt-1 flex flex-col gap-3 border-t border-white/[0.06] text-[12px] tabular-nums">
+                <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 pt-2">
+                  <div class="flex justify-between"><span class="text-zinc-500">Started</span><span class="text-white font-medium">${d.ride.started}</span></div>
+                  <div class="flex justify-between"><span class="text-zinc-500">Ended</span><span class="text-white font-medium">${d.ride.ended}</span></div>
+                  <div class="flex justify-between"><span class="text-zinc-500">Elapsed</span><span class="text-white font-medium">${d.ride.elapsed}</span></div>
+                  <div class="flex justify-between"><span class="text-zinc-500">Battery</span><span class="text-white font-medium">${d.ride.battery}</span></div>
+                  <div class="flex justify-between"><span class="text-zinc-500">Avg</span><span class="text-white font-medium">${d.ride.avg}</span></div>
+                  <div class="flex justify-between"><span class="text-zinc-500">Top</span><span class="text-white font-medium">${d.ride.top}</span></div>
+                  <div class="flex justify-between"><span class="text-[#3B82F6] font-medium">ECO</span><span class="text-white font-medium">${d.ride.eco}</span></div>
+                  <div class="flex justify-between"><span class="text-[#FF6600] font-medium">POWER</span><span class="text-white font-medium">${d.ride.pwr}</span></div>
+                </div>
+                <!-- Polished Speed Timeline Graph -->
+                <div class="pt-2.5 border-t border-white/[0.06]">
+                  <div class="flex items-center justify-between text-[10px] mb-2">
+                    <span class="font-semibold text-zinc-300 tracking-wide">Speed timeline (km/h)</span>
+                    <span class="text-zinc-400">Peak ${d.ride.top}</span>
+                  </div>
+                  <div class="rounded-2xl bg-black/40 border border-white/[0.06] px-2.5 pt-3 pb-2">
+                    <div class="flex items-stretch gap-2">
+                      <div class="flex flex-col justify-between text-[9px] text-zinc-500 py-0.5 tabular-nums select-none">
+                        <span>${d.ride.top.replace(' km/h','')}</span>
+                        <span>${Math.round(parseInt(d.ride.top, 10) / 2)}</span>
+                        <span>0</span>
+                      </div>
+                      <svg viewBox="0 0 260 80" preserveAspectRatio="none" class="flex-1 h-20 overflow-visible">
+                        <defs>
+                          <linearGradient id="speedGrad${idx}" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.42" />
+                            <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.02" />
+                          </linearGradient>
+                        </defs>
+                        <line x1="0" y1="8" x2="260" y2="8" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3" />
+                        <line x1="0" y1="40" x2="260" y2="40" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3" />
+                        <line x1="0" y1="72" x2="260" y2="72" stroke="rgba(255,255,255,0.12)" />
+                        <path d="M 0 72 C 18 72, 26 10, 44 10 C 62 10, 68 48, 86 48 C 104 48, 114 14, 134 14 C 154 14, 162 52, 180 52 C 198 52, 208 18, 226 18 C 242 18, 248 72, 260 72 Z" fill="url(#speedGrad${idx})" />
+                        <path d="M 0 72 C 18 72, 26 10, 44 10 C 62 10, 68 48, 86 48 C 104 48, 114 14, 134 14 C 154 14, 162 52, 180 52 C 198 52, 208 18, 226 18 C 242 18, 248 72, 260 72" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </div>
+                    <div class="flex justify-between text-[9px] text-zinc-500 mt-1.5 pl-5 tabular-nums">
+                      <span>${d.ride.started}</span>
+                      <span>${d.ride.ended}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </section>
+      `).join('');
+    }
+
+    function toggleDay(idx) {
+      historyDays[idx].expanded = !historyDays[idx].expanded;
+      renderHistory();
+    }
+
+    function toggleRide(idx) {
+      historyDays[idx].ride.expanded = !historyDays[idx].ride.expanded;
+      renderHistory();
+    }
+
+    // Settings actions
+    function saveOverspeed() {
+      const val = document.getElementById('overspeedInput').value.trim();
+      showToast(val ? `Overspeed limit saved: ${val} km/h` : 'Overspeed limit turned off');
+    }
+
+    function saveServiceInterval() {
+      const val = document.getElementById('serviceInput').value.trim() || '6000';
+      showToast(`Service interval saved: ${val} km`);
+    }
+
+    function toggleDemoMode() {
+      demoRunning = !demoRunning;
+      const dot = document.getElementById('settingsDemoDot');
+      const text = document.getElementById('settingsDemoText');
+      const btnLabel = document.getElementById('demoToggleLabel');
+      const historyBadge = document.getElementById('historyDemoBadge');
+
+      if (demoRunning) {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
+        text.textContent = 'Demo running';
+        btnLabel.textContent = 'Stop demo';
+        historyBadge.classList.remove('opacity-40');
+        showToast('Demo mode started');
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-500';
+        text.textContent = 'Demo off';
+        btnLabel.textContent = 'Start demo';
+        historyBadge.classList.add('opacity-40');
+        if (isSimulating) stopSim();
+        showToast('Demo mode stopped');
+      }
+    }
+
+    function toggleDebugLogs() {
+      debugEnabled = !debugEnabled;
+      const btn = document.getElementById('debugToggle');
+      const thumb = document.getElementById('debugThumb');
+      btn.setAttribute('aria-checked', String(debugEnabled));
+      if (debugEnabled) {
+        btn.className = 'relative w-12 h-7 rounded-full bg-white transition-colors cursor-pointer';
+        thumb.className = 'absolute top-1 left-1 w-5 h-5 rounded-full bg-black translate-x-5 transition-transform duration-200';
+        showToast('Debug BLE console enabled');
+      } else {
+        btn.className = 'relative w-12 h-7 rounded-full bg-white/10 border border-white/15 transition-colors cursor-pointer';
+        thumb.className = 'absolute top-1 left-1 w-5 h-5 rounded-full bg-zinc-400 transition-transform duration-200';
+        showToast('Debug BLE console hidden');
+      }
+    }
+
+    // Apply Locked Mode Accent Colors (ECO = Blue, PWR = KTM Orange)
+    function applyModeTheme() {
+      const root = document.documentElement;
+      const pill = document.getElementById('modePill');
+      if (mode === 'ECO') {
+        root.style.setProperty('--accent', '#3B82F6');
+        root.style.setProperty('--accent-deep', '#1E3A8A');
+        root.style.setProperty('--accent-glow', 'rgba(59, 130, 246, 0.35)');
+        pill.textContent = 'ECO';
+        pill.style.borderColor = '#3B82F6';
+        pill.style.color = '#3B82F6';
+      } else {
+        root.style.setProperty('--accent', '#FF6600');
+        root.style.setProperty('--accent-deep', '#7C2D12');
+        root.style.setProperty('--accent-glow', 'rgba(255, 102, 0, 0.35)');
+        pill.textContent = 'PWR';
+        pill.style.borderColor = '#FF6600';
+        pill.style.color = '#FF6600';
+      }
+    }
+
+    // Render Speedometer, Rising Fill, and Edge Ticks
+    function renderSpeed(val) {
+      speed = Math.max(0, Math.min(MAX_SPEED, Math.round(val)));
+      const frac = speed / MAX_SPEED;
+
+      document.getElementById('speedValue').textContent = speed;
+      document.getElementById('throttleSlider').value = speed;
+
+      const fillEl = document.getElementById('speedFill');
+      fillEl.style.transform = `scaleY(${frac.toFixed(4)})`;
+      fillEl.style.opacity = speed === 0 ? '0' : '1';
+
+      const activeTicks = Math.round(frac * TOTAL_TICKS);
+      const leftChildren = document.getElementById('leftTicks').children;
+      const rightChildren = document.getElementById('rightTicks').children;
+
+      for (let i = 0; i < TOTAL_TICKS; i++) {
+        const isActive = i < activeTicks;
+        leftChildren[i].style.width = isActive ? '18px' : '8px';
+        leftChildren[i].style.height = isActive ? '3px' : '1.5px';
+        leftChildren[i].style.backgroundColor = isActive ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.16)';
+
+        rightChildren[i].style.width = isActive ? '18px' : '8px';
+        rightChildren[i].style.height = isActive ? '3px' : '1.5px';
+        rightChildren[i].style.backgroundColor = isActive ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.16)';
+      }
+
+      if (speed > topSpeed) {
+        topSpeed = speed;
+        document.getElementById('rideTop').textContent = topSpeed;
+      }
+    }
+
+    function toggleMode() {
+      mode = mode === 'ECO' ? 'PWR' : 'ECO';
+      applyModeTheme();
+      showToast(mode === 'ECO' ? 'ECO mode' : 'PWR mode');
+    }
+
+    // Live Simulation Loop
+    function toggleSim() {
+      if (simTimer) {
+        clearInterval(simTimer);
+        simTimer = null;
+        document.getElementById('simIconPlay').classList.remove('hidden');
+        document.getElementById('simIconPause').classList.add('hidden');
+        document.getElementById('simLabel').textContent = 'SIM';
+        return;
+      }
+      document.getElementById('simIconPlay').classList.add('hidden');
+      document.getElementById('simIconPause').classList.remove('hidden');
+      document.getElementById('simLabel').textContent = 'STOP';
+
+      simTimer = setInterval(() => {
+        simPhase += 0.045;
+        const target = Math.round(((Math.sin(simPhase - Math.PI / 2) + 1) / 2) * 72);
+        renderSpeed(target);
+
+        const dtKm = (target / 3600) * 0.25;
+        rideDistKm += dtKm;
+        tripMeters[activeTrip] += dtKm;
+        odoKm += dtKm;
+        if (mode === 'ECO') {
+          ecoDist += dtKm;
+          ecoSec += 0.045;
+        } else {
+          pwrDist += dtKm;
+          pwrSec += 0.045;
+        }
+        if (Math.round(simPhase * 100) % 10 === 0) rideElapsedSec += 1;
+
+        if (target >= 30 && document.getElementById('stat030').textContent === '--') {
+          document.getElementById('stat030').textContent = '2.4s';
+        }
+        if (target >= 60 && document.getElementById('stat060').textContent === '--') {
+          document.getElementById('stat060').textContent = '6.2s';
+        }
+
+        updateTelemetryText();
+      }, 45);
+    }
+
+    function updateTelemetryText() {
+      const miniTripVal = document.getElementById('miniTripVal');
+      const miniTripLabel = document.getElementById('miniTripLabel');
+      if (miniTripVal) miniTripVal.textContent = tripMeters[activeTrip].toFixed(1);
+      if (miniTripLabel) miniTripLabel.textContent = 'TRIP ' + activeTrip;
+
+      const tripValA = document.getElementById('tripValA');
+      const tripValB = document.getElementById('tripValB');
+      if (tripValA) tripValA.textContent = tripMeters.A.toFixed(1);
+      if (tripValB) tripValB.textContent = tripMeters.B.toFixed(1);
+
+      const mins = Math.floor(rideElapsedSec / 60);
+      const secs = String(rideElapsedSec % 60).padStart(2, '0');
+      const summaryEl = document.getElementById('rideSummaryText');
+      if (summaryEl) summaryEl.textContent = `${rideDistKm.toFixed(2)} km · ${mins}m ${secs}s`;
+      const avg = rideElapsedSec > 0 ? (rideDistKm / (rideElapsedSec / 3600)) : 0;
+      const avgEl = document.getElementById('rideAvg');
+      if (avgEl) avgEl.textContent = Math.min(80, avg).toFixed(1);
+
+      const ecoEl = document.getElementById('statEco');
+      const pwrEl = document.getElementById('statPwr');
+      if (ecoEl) ecoEl.textContent = `${ecoDist.toFixed(2)} km / ${Math.floor(ecoSec)}s`;
+      if (pwrEl) pwrEl.textContent = `${pwrDist.toFixed(2)} km / ${Math.floor(pwrSec)}s`;
+    }
+
+    function openDrawer() {
+      const backdrop = document.getElementById('drawerBackdrop');
+      const sheet = document.getElementById('detailsSheet');
+      backdrop.classList.remove('pointer-events-none', 'opacity-0');
+      backdrop.classList.add('opacity-100');
+      sheet.classList.remove('translate-y-full');
+    }
+
+    function closeDrawer() {
+      const backdrop = document.getElementById('drawerBackdrop');
+      const sheet = document.getElementById('detailsSheet');
+      backdrop.classList.add('pointer-events-none', 'opacity-0');
+      backdrop.classList.remove('opacity-100');
+      sheet.classList.add('translate-y-full');
+    }
+
+    function setConnection(connected) {
+      isConnected = connected;
+      document.getElementById('sheetConnText').textContent = isConnected ? 'Connected' : 'Disconnected';
+      document.getElementById('connToggleBtn').textContent = isConnected ? 'Disconnect' : 'Connect';
+      document.getElementById('sheetStatusDot').className = isConnected
+        ? 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]'
+        : 'w-2.5 h-2.5 rounded-full bg-zinc-500';
+      showToast(isConnected ? 'Connected to TVSiQUBEBA529' : 'Disconnected');
+    }
+
+    function toggleIgnition() {
+      isIgnitionOn = !isIgnitionOn;
+      const label = document.getElementById('ignitionLabel');
+      label.textContent = isIgnitionOn ? 'ON' : 'OFF';
+      label.style.color = isIgnitionOn ? 'var(--accent)' : '';
+      showToast(isIgnitionOn ? 'Ignition ON' : 'Ignition OFF');
+    }
+
+    function selectTrip(trip) {
+      activeTrip = trip;
+      const btnA = document.getElementById('tripBtnA');
+      const btnB = document.getElementById('tripBtnB');
+      if (trip === 'A') {
+        btnA.className = 'p-2.5 rounded-xl bg-white text-black text-left transition-all cursor-pointer';
+        btnB.className = 'p-2.5 rounded-xl bg-black/40 border border-white/10 text-zinc-300 text-left transition-all cursor-pointer';
+      } else {
+        btnB.className = 'p-2.5 rounded-xl bg-white text-black text-left transition-all cursor-pointer';
+        btnA.className = 'p-2.5 rounded-xl bg-black/40 border border-white/10 text-zinc-300 text-left transition-all cursor-pointer';
+      }
+      updateTelemetryText();
+    }
+
+    function resetActiveTrip() {
+      tripMeters[activeTrip] = 0.0;
+      updateTelemetryText();
+      showToast(`Trip ${activeTrip} reset`);
+    }
+
+    function sendRiderName() {
+      const name = document.getElementById('riderInput').value.trim() || 'dashq';
+      document.getElementById('sheetRiderName').textContent = name;
+      showToast(`Rider name updated: ${name}`);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-3');
+      }, 1800);
+    }
+
+    // Wire throttle slider
+    document.getElementById('throttleSlider').addEventListener('input', (e) => {
+      if (simTimer) toggleSim();
+      renderSpeed(Number(e.target.value));
+    });
+
+    // Init
+    renderSpeed(0);
+    renderHistory();
+  </script>
+</body>
+</html>

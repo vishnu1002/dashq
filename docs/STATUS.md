@@ -43,11 +43,12 @@ writes, and phone-side local features.
 
 ### UI
 
-- Live speed, battery, range, odometer, trip, mode, ignition.
-- Navigation: standard M3 NavigationBar, rounded Material icons, History - Dash - Settings with Dash centered, filled icon when selected.
-- Text-only in-app messages (no icon): BLE confirmations and errors show while the app is visible and stay silent in the background; connection state and alerts use the dashboard/notifications.
-- Settings order: Alerts, Maintenance, Permissions, Demo, then Debug logs (with log console when enabled); no navigation-style choice.
-- Link indicator: connected / ready / awake + last frame time.
+- Dark full-screen TFT redesign (Material 3 Expressive): fixed obsidian theme, bundled Barlow Condensed/Inter fonts, edge-to-edge layout.
+- Dash tab: full-screen speed fill, scanline overlay, edge tick rails, large speed numeral with mode pill, and bottom telemetry row (selected trip, range + battery, odometer).
+- Floating pill navigation: History - Dash - Settings, selected white pill, haptics. Hold Dash (when selected) to open Ride details; holding Dash from another tab selects Dash.
+- Ride details sheet (ModalBottomSheet): connection/cluster status and Connect/Disconnect, read-only ignition, cluster metadata/last event, This Ride metrics (including paused/elapsed), efficiency/speed limit/service, trip A/B selection + reset confirmation, and rider name send.
+- Text-only in-app messages (top pill, no icon): BLE confirmations and errors show while the app is visible and stay silent in the background; connection state and alerts use the dashboard/notifications.
+- Settings order: Alerts, Maintenance, Permissions, Demo, then Debug logs (with log console when enabled).
 - Raw frame log with auto-scroll, Clear log and Mark buttons.
 - Persistent log file: `Android/data/dev.dashq.phone/files/logs/dashq-*.log`.
 

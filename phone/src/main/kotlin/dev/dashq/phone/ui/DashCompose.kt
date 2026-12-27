@@ -59,35 +59,60 @@ object DashCompose {
      * One animation step for the demo. Produces plausible, moving values so the
      * dashboard and speedometer can be seen working without the scooter.
      */
+    private var demoSpeed = 0.0
+    private var demoOdometer = 18240.0
+    private var demoRideKm = 0.0
+    private var demoRideSeconds = 0L
+    private var demoDirection = 1
+
     @JvmStatic
     fun stepDemo(tick: Int) {
         if (!state.demoActive) return
-        val phase = tick * 0.12
-        val speed = (((sin(phase) + 1.0) / 2.0) * 64).toInt()
-        val battery = (72 + (sin(phase / 4.0) * 6)).toInt()
+        if (tick == 0) {
+            demoSpeed = 0.0
+            demoOdometer = 18240.0
+            demoRideKm = 0.0
+            demoRideSeconds = 0L
+            demoDirection = 1
+        }
+
+        val step = 1.0
+        demoSpeed += step * demoDirection
+        if (demoSpeed >= 85.0) {
+            demoSpeed = 85.0
+            demoDirection = -1
+        } else if (demoSpeed <= 0.0) {
+            demoSpeed = 0.0
+            demoDirection = 1
+        }
+        val speed = demoSpeed.toInt()
+
+        demoOdometer += demoSpeed / 3600.0 * 0.04
+        demoRideKm += demoSpeed / 3600.0 * 0.04
+        if (tick % 25 == 0) demoRideSeconds++
+
+        val battery = (78 - (demoRideKm * 0.4).toInt()).coerceIn(18, 100)
         val range = battery * 1.05
-        val odometer = 18240.0 + tick * 0.02
-        val rideSeconds = tick / 4L
-        val rideKm = tick * 0.015
+        val mode = if (speed >= 45) "POWER" else "ECO"
 
         state =
             state.copy(
                 speed = speed,
                 battery = battery,
                 range = range,
-                odometer = odometer,
-                tripA = rideKm,
-                tripB = rideKm * 1.4,
-                tripSelected = if ((tick / 40) % 2 == 0) 1 else 2,
-                mode = if ((tick / 25) % 2 == 0) "ECO" else "POWER",
+                odometer = demoOdometer,
+                tripA = demoRideKm,
+                tripB = demoRideKm * 1.4,
+                mode = mode,
                 ignition = true,
-                rideKm = rideKm,
-                rideSeconds = rideSeconds,
-                rideAverage = 24.0 + sin(phase / 2.0) * 3,
+                rideKm = demoRideKm,
+                rideSeconds = demoRideSeconds,
+                rideAverage = if (demoRideSeconds > 0) (demoRideKm / (demoRideSeconds / 3600.0)).coerceAtMost(99.0) else 0.0,
                 rideTop = maxOf(state.rideTop, speed),
+                ecoKm = if (mode == "ECO") state.ecoKm + 0.001 else state.ecoKm,
+                powerKm = if (mode == "POWER") state.powerKm + 0.001 else state.powerKm,
             )
     }
-
     @JvmStatic
     fun applyFrame(
         frame: IqubeFrame,
