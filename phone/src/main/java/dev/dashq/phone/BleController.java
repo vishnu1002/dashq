@@ -126,6 +126,7 @@ public final class BleController {
   private BluetoothGattCharacteristic writeCharacteristic;
   private boolean statusLoopRunning;
   private boolean writeInFlight;
+  private boolean bondReceiverRegistered;
 
   private BleController(Context context) {
     this.context = context;
@@ -586,12 +587,14 @@ public final class BleController {
       };
 
   private void registerBondReceiver() {
+    if (bondReceiverRegistered) return;
     IntentFilter filter = new IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
     if (Build.VERSION.SDK_INT >= 33) {
       context.registerReceiver(bondReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
     } else {
       context.registerReceiver(bondReceiver, filter);
     }
+    bondReceiverRegistered = true;
   }
 
   // -------------------------------------------------------------------- GATT

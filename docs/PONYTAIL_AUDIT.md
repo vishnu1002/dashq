@@ -31,7 +31,7 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 | A1 | Must fix | DONE | BLE | GATT callbacks mutate shared BLE state from binder threads |
 | A2 | Must fix | DONE | Lifecycle | `DashService.onDestroy()` shuts down the singleton controller unsafely |
 | A3 | Must fix | DONE | Data/UI | Ride export/import does main-thread I/O and O(n^2) file work |
-| A4 | Should fix | TODO | Lifecycle | Bond receiver lifecycle is not idempotent |
+| A4 | Should fix | DONE | Lifecycle | Bond receiver lifecycle is not idempotent |
 | A5 | Should fix | TODO | Protocol | UTF-8 truncation logic is duplicated for nav text |
 | A6 | Should fix | TODO | Performance | Ride speed samples copy the whole list every sample |
 | A7 | Should fix | TODO | Performance | File/settings work runs on caller (often main) thread |
@@ -77,12 +77,13 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 ### Should fix
 
 #### A4. Bond receiver lifecycle is not idempotent
-- Status: `TODO`
-- Where: `phone/src/main/java/dev/dashq/phone/BleController.java:126-133`, `560-586`, `986-993`
+- Status: `DONE` (2026-12-27)
+- Where: `phone/src/main/java/dev/dashq/phone/BleController.java`
 - What this is: the controller registers `bondReceiver` in the constructor and unregisters in `shutdown()`.
 - Problem: with singleton recreation/lifecycle churn, register/unregister can become unbalanced. Concrete case: controller recreated twice -> two receivers handle the same bond broadcast.
 - Fix: track registration with a boolean or make receiver registration process-lifetime/idempotent.
 - If we skip it: duplicate bond handling or receiver leaks.
+- Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142.
 
 #### A5. UTF-8 truncation logic is duplicated for nav text
 - Status: `TODO`
