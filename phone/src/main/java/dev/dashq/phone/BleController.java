@@ -928,8 +928,11 @@ public final class BleController {
             rideStartBattery,
             lastBatteryPct,
             ride.getSpeedSamples());
-    rideStore.append(record);
-    DashCompose.setRides(rideStore.load());
+    logExecutor.execute(() -> {
+      rideStore.append(record);
+      List<RideRecord> rides = rideStore.load();
+      handler.post(() -> DashCompose.setRides(rides));
+    });
     appendRaw(
         String.format(
             Locale.ROOT,
