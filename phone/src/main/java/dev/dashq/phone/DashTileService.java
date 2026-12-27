@@ -22,16 +22,13 @@ public class DashTileService extends TileService {
     public void onClick() {
         super.onClick();
 
-        SharedPreferences prefs = getSharedPreferences(BleController.PREFS, MODE_PRIVATE);
-        boolean connected = prefs.getBoolean(BleController.PREF_CONNECTED, false);
-
+        boolean connected = getSharedPreferences(BleController.PREFS, MODE_PRIVATE)
+                .getBoolean(BleController.PREF_CONNECTED, false);
         if (connected) {
             DashService.startDisconnect(this);
-            prefs.edit().putBoolean(BleController.PREF_CONNECTED, false).apply();
         } else {
             DashService.startConnect(this);
         }
-        updateTile();
     }
 
     private void updateTile() {

@@ -36,7 +36,7 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 | A6 | Should fix | DONE | Performance | Ride speed samples copy the whole list every sample |
 | A7 | Should fix | DONE | Performance | File/settings work runs on caller (often main) thread |
 | A8 | Should fix | DONE | Tests | No automated test for Dash long-press drawer or BLE/service integration |
-| A9 | Should fix | TODO | UX/state | Quick Settings tile and controller both own connection state |
+| A9 | Should fix | DONE | UX/state | Quick Settings tile and controller both own connection state |
 | A10 | Should fix | TODO | Docs | Status/docs are stale vs actual code |
 | A11 | Nice to have | TODO | Cleanup | Small dead/unused nav imports after refactor |
 | A12 | Nice to have | TODO | Demo | Demo animation state is global mutable singleton data |
@@ -122,12 +122,13 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 - Verify: added `longPressDashOpensRideDetails()` gesture test; full suite passed. BLE/service/notification integration tests still missing.
 
 #### A9. Quick Settings tile and controller both own connection state
-- Status: `TODO`
-- Where: `phone/src/main/java/dev/dashq/phone/DashTileService.java:29-45`, `phone/src/main/java/dev/dashq/phone/BleController.java:631-637`, `668-675`
+- Status: `DONE` (2026-12-27)
+- Where: `phone/src/main/java/dev/dashq/phone/DashTileService.java`, `phone/src/main/java/dev/dashq/phone/BleController.java`
 - What this is: tile reads/writes `PREF_CONNECTED` and sends connect/disconnect intents; controller also writes `PREF_CONNECTED`.
 - Problem: two owners for one state flag. Concrete case: user taps connect, GATT fails before ready, pref/state flips make tile look wrong or trigger confusing toggles.
 - Fix: make controller/service the single writer of connection state; tile only requests action and renders state.
 - If we skip it: tile state can drift from real connection state.
+- Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142.
 
 #### A10. Status/docs are stale vs actual code
 - Status: `TODO`
