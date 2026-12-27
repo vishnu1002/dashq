@@ -29,7 +29,7 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 | ID | Priority | Status | Area | Title |
 | --- | --- | --- | --- | --- |
 | A1 | Must fix | DONE | BLE | GATT callbacks mutate shared BLE state from binder threads |
-| A2 | Must fix | TODO | Lifecycle | `DashService.onDestroy()` shuts down the singleton controller unsafely |
+| A2 | Must fix | DONE | Lifecycle | `DashService.onDestroy()` shuts down the singleton controller unsafely |
 | A3 | Must fix | TODO | Data/UI | Ride export/import does main-thread I/O and O(n^2) file work |
 | A4 | Should fix | TODO | Lifecycle | Bond receiver lifecycle is not idempotent |
 | A5 | Should fix | TODO | Protocol | UTF-8 truncation logic is duplicated for nav text |
@@ -57,12 +57,13 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 - Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142 (`192.168.0.170:39209`). No new automated GATT concurrency test (needs fake transport refactor); verify on-device reconnect + nav/call forwarding.
 
 #### A2. `DashService.onDestroy()` shuts down the singleton controller unsafely
-- Status: `TODO`
-- Where: `phone/src/main/java/dev/dashq/phone/DashService.java:92-97`, `phone/src/main/java/dev/dashq/phone/BleController.java:986-997`
+- Status: `DONE` (2026-12-27)
+- Where: `phone/src/main/java/dev/dashq/phone/DashService.java`, `phone/src/main/java/dev/dashq/phone/BleController.java`
 - What this is: service destroy calls `BleController.shutdown()`. `shutdown()` disconnects, unregisters the bond receiver, shuts down the log executor, and sets the static `instance` to null.
 - Problem: disconnecting BLE and destroying the process singleton are mixed. Concrete case: service is destroyed/recreated while UI still exists; next `BleController.get()` creates a fresh controller (new receiver/executor/settings load) while old callbacks/runnables may still be alive. Double shutdown can also unregister an already-unregistered receiver.
 - Fix: separate "disconnect link" from "dispose singleton". Prefer keeping the singleton for process lifetime; make shutdown/dispose idempotent and guard late callbacks with a generation/id if needed.
 - If we skip it: odd reconnect behavior after lifecycle churn, leaked/duplicate receivers, or shutdown crashes.
+- Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142.
 
 #### A3. Ride export/import does main-thread I/O and O(n^2) file work
 - Status: `TODO`

@@ -91,7 +91,7 @@ public class DashService extends Service {
 
     @Override
     public void onDestroy() {
-        BleController.get(this).shutdown();
+        BleController.get(this).disconnect();
         super.onDestroy();
     }
 

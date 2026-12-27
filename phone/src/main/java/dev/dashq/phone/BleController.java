@@ -988,16 +988,5 @@ public final class BleController {
   }
 
   // ------------------------------------------------------------------ cleanup
-
-  public void shutdown() {
-    disconnect();
-    try {
-      context.unregisterReceiver(bondReceiver);
-    } catch (IllegalArgumentException ignored) {
-    }
-    logExecutor.shutdown();
-    synchronized (BleController.class) {
-      if (instance == this) instance = null;
-    }
-  }
+  // singleton lives for process lifetime; service/activity call disconnect() when needed
 }
