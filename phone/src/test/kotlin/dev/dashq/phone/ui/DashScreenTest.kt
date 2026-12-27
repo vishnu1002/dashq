@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import dev.dashq.phone.data.RideRecord
 import dev.dashq.phone.data.SpeedSample
 import org.junit.Assert.assertEquals
@@ -115,6 +117,16 @@ class DashScreenTest {
 
         compose.onNodeWithText("0.0").assertExists()
         compose.onAllNodesWithText("--").assertCountEquals(5)
+    }
+
+    @Test
+    fun longPressDashOpensRideDetails() {
+        setContent(DashUiState())
+
+        compose.onNodeWithText("Dash").performTouchInput { longClick() }
+        compose.waitUntilAtLeastOneExists(hasText("Ride details"), timeoutMillis = 5_000)
+
+        compose.onNodeWithText("Ride details").assertExists()
     }
 
     @Test

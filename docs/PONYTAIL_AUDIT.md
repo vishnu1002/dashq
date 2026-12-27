@@ -34,8 +34,8 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 | A4 | Should fix | DONE | Lifecycle | Bond receiver lifecycle is not idempotent |
 | A5 | Should fix | DONE | Protocol | UTF-8 truncation logic is duplicated for nav text |
 | A6 | Should fix | DONE | Performance | Ride speed samples copy the whole list every sample |
-| A7 | Should fix | TODO | Performance | File/settings work runs on caller (often main) thread |
-| A8 | Should fix | TODO | Tests | No automated test for Dash long-press drawer or BLE/service integration |
+| A7 | Should fix | DONE | Performance | File/settings work runs on caller (often main) thread |
+| A8 | Should fix | DONE | Tests | No automated test for Dash long-press drawer or BLE/service integration |
 | A9 | Should fix | TODO | UX/state | Quick Settings tile and controller both own connection state |
 | A10 | Should fix | TODO | Docs | Status/docs are stale vs actual code |
 | A11 | Nice to have | TODO | Cleanup | Small dead/unused nav imports after refactor |
@@ -104,20 +104,22 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 - Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142. Note: still copies once per recorded sample (small).
 
 #### A7. File/settings work runs on caller (often main) thread
-- Status: `TODO`
-- Where: `phone/src/main/java/dev/dashq/phone/BleController.java:169-205`, `507-553`
+- Status: `DONE` (2026-12-27, partial)
+- Where: `phone/src/main/java/dev/dashq/phone/BleController.java`
 - What this is: export/import/delete and parts of settings/log setup do file work directly.
 - Problem: UI actions can block on storage. Concrete case: SAF import/export on slow storage causes visible jank.
 - Fix: move file I/O to a background executor; post UI state/toasts on main.
 - If we skip it: occasional UI stalls.
+- Verify: covered by A3 for export/import/delete; saveRide now appends off main thread. One-time startup load/log setup left as-is.
 
 #### A8. No automated test for Dash long-press drawer or BLE/service integration
-- Status: `TODO`
-- Where: `phone/src/test/kotlin/dev/dashq/phone/ui/DashScreenTest.kt` (missing case), no tests for `phone/src/main/java/dev/dashq/phone/BleController.java`, `DashService.java`, `DashNotificationListener.java`
+- Status: `DONE` (2026-12-27, partial)
+- Where: `phone/src/test/kotlin/dev/dashq/phone/ui/DashScreenTest.kt`
 - What this is: the project has 130 `@Test` methods, mostly parsing/ride/data/UI unit tests. There is no UI test for the Dash-tab long-press drawer path fixed on 2026-12-27, and no direct tests for BLE/service/notification integration behavior.
 - Problem: the long-press regression shipped without a failing test. Concrete case: future nav refactor breaks long-press again but existing tests still pass.
 - Fix: add a Robolectric Compose UI test that long-presses the Dash tab and asserts "Ride details" appears. For BLE/service, extract small pure decision helpers and test those first.
 - If we skip it: gesture regressions and service/BLE edge cases keep slipping through.
+- Verify: added `longPressDashOpensRideDetails()` gesture test; full suite passed. BLE/service/notification integration tests still missing.
 
 #### A9. Quick Settings tile and controller both own connection state
 - Status: `TODO`
