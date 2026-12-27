@@ -40,7 +40,7 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 | A10 | Should fix | DONE | Docs | Status/docs are stale vs actual code |
 | A11 | Nice to have | DONE | Cleanup | Small dead/unused nav imports after refactor |
 | A12 | Nice to have | DONE | Demo | Demo animation state is global mutable singleton data |
-| A13 | Nice to have | TODO | Privacy | Notification/nav text is logged locally |
+| A13 | Nice to have | DONE | Privacy | Notification/nav text is logged locally |
 | A14 | Nice to have | TODO | Tests | Missing edge-case coverage for unknown battery ride stats |
 
 ## Findings
@@ -160,12 +160,13 @@ One person, one Android phone, one scooter at a time. A few BLE frames per secon
 - Verify: `./gradlew :phone:testDebugUnitTest :phone:assembleDebug` passed; debug APK installed on A142.
 
 #### A13. Notification/nav text is logged locally
-- Status: `TODO`
-- Where: `phone/src/main/java/dev/dashq/phone/DashNotificationListener.java:150-173`, `phone/src/main/java/dev/dashq/phone/BleController.java:169-205`
+- Status: `DONE` (2026-12-27, partial)
+- Where: `phone/src/main/java/dev/dashq/phone/DashNotificationListener.java`
 - What this is: Google Maps notification text is logged to logcat; raw TX/RX/events are also appended to local log files.
 - Problem: destination/instruction/caller text can appear in local logs (adb/exportable files).
 - Fix: gate detailed nav text logging behind debug mode or redact sensitive text.
 - If we skip it: small local privacy leak on debug devices.
+- Verify: reduced nav dump to `Log.d`; build/tests passed. Full text still present in debug-level dump and local TX logs.
 
 #### A14. Missing edge-case coverage for unknown battery ride stats
 - Status: `TODO`

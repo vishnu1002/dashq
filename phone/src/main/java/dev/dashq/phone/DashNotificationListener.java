@@ -128,7 +128,7 @@ public class DashNotificationListener extends NotificationListenerService {
                 + "' sub='" + subtext + "' big='" + bigText + "' lines='" + textLines + "'";
         if (!dump.equals(lastNavDump)) {
             lastNavDump = dump;
-            android.util.Log.i("DashqNotify", dump);
+            android.util.Log.d("DashqNotify", dump);
         }
 
         int distanceNext = 0;
