@@ -37,11 +37,60 @@ jobs:
       - name: Build Debug and Release APKs
         run: ./gradlew :phone:assembleDebug :phone:assembleRelease
 
+      - name: Locate apksigner
+        id: apksigner
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "apksigner not found under $SDK_ROOT/build-tools"
+            exit 1
+          fi
+          echo "path=$APKSIGNER" >> "$GITHUB_OUTPUT"
+          echo "Found apksigner: $APKSIGNER"
+
+      - name: Verify debug APK signature
+        run: |
+          "${{ steps.apksigner.outputs.path }}" verify --verbose --print-certs \
+            phone/build/outputs/apk/debug/phone-debug.apk
+
+      - name: Sign and verify release APK (when secrets are set)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Release signing secrets not configured; uploading phone-release-unsigned.apk only."
+            echo "### Release signing" >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipped — configure \`KEYSTORE_BASE64\`, \`KEYSTORE_PASSWORD\`, \`KEY_ALIAS\`, and \`KEY_PASSWORD\` repository secrets to produce \`phone-release-signed.apk\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$KEYSTORE_FILE"
+
+          "${{ steps.apksigner.outputs.path }}" sign \
+            --ks "$KEYSTORE_FILE" \
+            --ks-pass "env:KEYSTORE_PASSWORD" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "env:KEY_PASSWORD" \
+            --out phone/build/outputs/apk/release/phone-release-signed.apk \
+            phone/build/outputs/apk/release/phone-release-unsigned.apk
+
+          "${{ steps.apksigner.outputs.path }}" verify --verbose --print-certs \
+            phone/build/outputs/apk/release/phone-release-signed.apk
+
+          echo "### Release signing" >> "$GITHUB_STEP_SUMMARY"
+          echo "Signed and verified \`phone-release-signed.apk\`." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: dashq-apks
           path: |
             phone/build/outputs/apk/debug/phone-debug.apk
-            phone/build/outputs/apk/release/phone-release-unsigned.apk
+            phone/build/outputs/apk/release/*.apk
           retention-days: 30
