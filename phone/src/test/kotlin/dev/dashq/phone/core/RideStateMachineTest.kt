@@ -276,4 +276,15 @@ class RideStateMachineTest {
 
         assertEquals(listOf(SpeedSample(0, 10)), ride.speedSamples)
     }
+
+    @Test
+    fun pausedDoesNotOscillateWhenIgnitionOffAndSpeedPositive() {
+        frame(0, 10, 0.0, ignition = true)
+        val paused = frame(2, 10, 0.0, ignition = false)
+        assertTrue(paused.paused)
+
+        val stillPaused = frame(3, 10, 0.0, ignition = false)
+        assertTrue(stillPaused.paused)
+        assertEquals(listOf(SpeedSample(0, 10), SpeedSample(2, 10)), stillPaused.speedSamples)
+    }
 }

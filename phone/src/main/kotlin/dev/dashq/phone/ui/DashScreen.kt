@@ -72,6 +72,12 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
+    LaunchedEffect(state.tripSelected) {
+        if (state.tripSelected in 1..2) {
+            selectedTrip = state.tripSelected
+        }
+    }
+
     LaunchedEffect(state.demoActive) {
         if (state.demoActive) {
             var tick = 0

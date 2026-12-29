@@ -57,6 +57,7 @@ public class DashService extends Service {
             controller.disconnect();
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
+            return START_NOT_STICKY;
         } else {
             controller.connect();
         }

@@ -18,6 +18,7 @@ import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -29,12 +30,14 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelUuid;
+import android.service.quicksettings.TileService;
 import android.util.Log;
 import dev.dashq.phone.core.RangeAnalytics;
 import dev.dashq.phone.core.RangeInsight;
 import dev.dashq.phone.core.RideSnapshot;
 import dev.dashq.phone.core.RideStateMachine;
 import dev.dashq.phone.core.SafeText;
+import dev.dashq.phone.core.WriteQueue;
 import dev.dashq.phone.data.RideHistoryStore;
 import dev.dashq.phone.data.RideRecord;
 import dev.dashq.phone.ui.DashCompose;
@@ -49,7 +52,6 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
-import java.util.ArrayDeque;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -93,7 +95,7 @@ public final class BleController {
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final RideStateMachine rideMachine = new RideStateMachine();
   private final RangeAnalytics rangeAnalytics = new RangeAnalytics();
-  private final ArrayDeque<WriteRequest> writeQueue = new ArrayDeque<>();
+  private final WriteQueue writeQueue = new WriteQueue();
   private final ExecutorService logExecutor = Executors.newSingleThreadExecutor();
 
   private RideHistoryStore rideStore;
@@ -224,7 +226,7 @@ public final class BleController {
     maybeUpdateWidget();
   }
 
-  /** Keeps the home-screen widget in sync, at most once per second. */
+  /** Keeps the home-screen widget in sync, at most once every 5 seconds. */
   private void maybeUpdateWidget() {
     long now = System.currentTimeMillis();
     if (now - lastWidgetUpdateAt < 5000) return;
@@ -245,7 +247,17 @@ public final class BleController {
   }
 
   private void setLink(String text) {
+    lastLink = text;
     DashCompose.setLink(text);
+  }
+
+  private void setConnectedPref(boolean connected) {
+    prefs().edit().putBoolean(PREF_CONNECTED, connected).apply();
+    try {
+      TileService.requestListeningState(
+          context, new ComponentName(context, DashTileService.class));
+    } catch (Exception ignored) {
+    }
   }
 
   private void toast(String text) {
@@ -446,8 +458,9 @@ public final class BleController {
     userDisconnected = true;
     finalizeRide();
     pendingDevice = null;
-    prefs().edit().putBoolean(PREF_CONNECTED, false).apply();
+    setConnectedPref(false);
     BleLink.setWriter(null);
+    writeCharacteristic = null;
     stopStatusLoop();
     handler.removeCallbacks(reconnectRunnable);
     writeQueue.clear();
@@ -481,6 +494,10 @@ public final class BleController {
    * F1 00 FF 00 02 00 00 00 dd mm yy trip 00 01 00 00 00 00 FF.
    */
   public void resetTrip(int trip) {
+    if (gatt == null || writeCharacteristic == null) {
+      toast("Not connected to scooter");
+      return;
+    }
     Calendar calendar = Calendar.getInstance();
     byte day = (byte) calendar.get(Calendar.DAY_OF_MONTH);
     byte month = (byte) (calendar.get(Calendar.MONTH) + 1);
@@ -529,7 +546,10 @@ public final class BleController {
               out == null
                   ? null
                   : new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8))) {
-        if (writer == null) return;
+        if (writer == null) {
+          toast("Export failed: could not open file");
+          return;
+        }
         writer.write(RideRecord.csvHeader());
         writer.newLine();
         for (RideRecord ride : rides) {
@@ -550,7 +570,10 @@ public final class BleController {
               in == null
                   ? null
                   : new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-        if (reader == null) return;
+        if (reader == null) {
+          toast("Import failed: could not open file");
+          return;
+        }
         List<RideRecord> records = new java.util.ArrayList<>();
         String line;
         while ((line = reader.readLine()) != null) {
@@ -573,7 +596,10 @@ public final class BleController {
       new BroadcastReceiver() {
         @Override
         public void onReceive(Context ctx, Intent intent) {
-          BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+          BluetoothDevice device =
+              Build.VERSION.SDK_INT >= 33
+                  ? intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice.class)
+                  : intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
           int state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR);
           if (device == null || pendingDevice == null) return;
           if (!device.getAddress().equals(pendingDevice.getAddress())) return;
@@ -581,6 +607,7 @@ public final class BleController {
           if (state == BluetoothDevice.BOND_BONDED) {
             openGatt(device, false);
           } else if (state == BluetoothDevice.BOND_NONE) {
+            pendingDevice = null;
             setStatus("Pairing cancelled");
           }
         }
@@ -623,9 +650,12 @@ public final class BleController {
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
               setStatus("Disconnected (status " + status + ")");
               setLink("disconnected");
-              prefs().edit().putBoolean(PREF_CONNECTED, false).apply();
+              setConnectedPref(false);
               stopStatusLoop();
               if (g == gatt) {
+                finalizeRide();
+                BleLink.setWriter(null);
+                writeCharacteristic = null;
                 writeQueue.clear();
                 writeInFlight = false;
                 gatt = null;
@@ -642,6 +672,11 @@ public final class BleController {
         @Override
         public void onServicesDiscovered(BluetoothGatt g, int status) {
           handler.post(() -> {
+            if (g != gatt) return;
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+              setStatus("Service discovery failed (status " + status + ")");
+              return;
+            }
             BluetoothGattService service = g.getService(SERVICE_UUID);
             if (service == null) {
               setStatus("TVS service not found");
@@ -674,13 +709,17 @@ public final class BleController {
         public void onDescriptorWrite(
             BluetoothGatt g, BluetoothGattDescriptor descriptor, int status) {
           handler.post(() -> {
-            if (CCC_UUID.equals(descriptor.getUuid())) {
-              setStatus("Connected - waiting for data");
-              setLink("ready");
-              prefs().edit().putBoolean(PREF_CONNECTED, true).apply();
-              BleLink.setWriter(BleController.this::writeToScooter);
-              startStatusLoop();
+            if (g != gatt) return;
+            if (!CCC_UUID.equals(descriptor.getUuid())) return;
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+              setStatus("Notification subscribe failed (status " + status + ")");
+              return;
             }
+            setStatus("Connected - waiting for data");
+            setLink("ready");
+            setConnectedPref(true);
+            BleLink.setWriter(BleController.this::writeToScooter);
+            startStatusLoop();
           });
         }
 
@@ -688,6 +727,7 @@ public final class BleController {
         public void onCharacteristicWrite(
             BluetoothGatt g, BluetoothGattCharacteristic characteristic, int status) {
           handler.post(() -> {
+            if (g != gatt) return;
             Log.i(TAG, "write " + characteristic.getUuid() + " status=" + status);
             writeInFlight = false;
             drainWriteQueue();
@@ -813,6 +853,10 @@ public final class BleController {
       toast("Enter a rider name");
       return;
     }
+    if (gatt == null || writeCharacteristic == null) {
+      toast("Not connected to scooter");
+      return;
+    }
     byte[] nameBytes =
         SafeText.truncateUtf8(name, 17).getBytes(java.nio.charset.StandardCharsets.UTF_8);
     byte[] packet = new byte[20];
@@ -825,7 +869,7 @@ public final class BleController {
 
   private void writeToScooter(byte[] packet, String label) {
     handler.post(() -> {
-      writeQueue.addLast(new WriteRequest(packet, label));
+      writeQueue.enqueue(packet, label);
       drainWriteQueue();
     });
   }
@@ -844,7 +888,7 @@ public final class BleController {
       return;
     }
 
-    WriteRequest request = writeQueue.pollFirst();
+    WriteQueue.Request request = writeQueue.poll();
     if (request == null) return;
 
     boolean started;
@@ -852,11 +896,13 @@ public final class BleController {
       if (Build.VERSION.SDK_INT >= 33) {
         int result =
             gatt.writeCharacteristic(
-                characteristic, request.data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+                characteristic,
+                request.getData(),
+                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
         started = result == android.bluetooth.BluetoothStatusCodes.SUCCESS;
       } else {
         characteristic.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
-        characteristic.setValue(request.data);
+        characteristic.setValue(request.getData());
         started = gatt.writeCharacteristic(characteristic);
       }
     } catch (SecurityException e) {
@@ -864,22 +910,16 @@ public final class BleController {
     }
 
     if (!started) {
-      writeQueue.addFirst(request);
-      handler.postDelayed(this::drainWriteQueue, 250);
+      if (writeQueue.requeueForRetry(request)) {
+        handler.postDelayed(this::drainWriteQueue, 250);
+      } else {
+        Log.w(TAG, "Dropped write after max retries: " + request.getLabel());
+        handler.post(this::drainWriteQueue);
+      }
       return;
     }
     writeInFlight = true;
-    appendRaw("TX " + IqubeFrame.hex(request.data) + "  (" + request.label + ")");
-  }
-
-  private static final class WriteRequest {
-    final byte[] data;
-    final String label;
-
-    WriteRequest(byte[] data, String label) {
-      this.data = data;
-      this.label = label;
-    }
+    appendRaw("TX " + IqubeFrame.hex(request.getData()) + "  (" + request.getLabel() + ")");
   }
 
   private byte[] buildStatusPacket() {

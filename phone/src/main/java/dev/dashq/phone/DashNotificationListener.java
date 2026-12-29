@@ -9,22 +9,20 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.text.TextUtils;
 
-import dev.dashq.phone.core.SafeText;
+import dev.dashq.phone.core.CallerPacket;
 
-import java.util.Arrays;
 import java.util.Locale;
 
 /**
  * Forwards call and Google Maps navigation information to the TVS cluster.
  *
  * The cluster pops the information briefly, so packets are repeated while the
- * notification is active: every 2s for a ringing call, every 3s for navigation.
+ * notification is active: every 500ms for a ringing call, every 1s for navigation.
  *
  * Requires notification access (the "Notification access" button in dashq).
  */
 public class DashNotificationListener extends NotificationListenerService {
 
-    private static final byte DATA_ID_CALLER = 0x43;
     private static final String GOOGLE_MAPS = "com.google.android.apps.maps";
     private static final long CALL_STALE_MS = 3 * 60 * 1000L;
     private static final long NAV_STALE_MS = 5 * 60 * 1000L;
@@ -79,8 +77,9 @@ public class DashNotificationListener extends NotificationListenerService {
         if (TextUtils.isEmpty(name) && TextUtils.isEmpty(number)) return;
 
         // TVS sends one 5B 43 packet with no category byte, every 500 ms.
-        String info = TextUtils.isEmpty(name) ? number : name;
-        lastCallInfo = iqubeCallerPacket(info);
+        String info = CallerPacket.selectDisplayText(name, number);
+        if (info == null) return;
+        lastCallInfo = CallerPacket.build(info);
         callKey = sbn.getKey();
         callUpdatedAt = System.currentTimeMillis();
         startCallRepeat();
@@ -164,7 +163,7 @@ public class DashNotificationListener extends NotificationListenerService {
                     stopNavRepeat();
                     return;
                 }
-                int count = navInstruction.length() > 17 ? 2 : 1;
+                int count = TextUtils.isEmpty(navInstruction) ? 0 : 1;
                 BleLink.write(NavigationPacket.control(
                         navDistanceNext, navMinutes, navDistanceLeft, navPictogram, count), "nav control");
                 if (!TextUtils.isEmpty(navInstruction)) {
@@ -205,18 +204,6 @@ public class DashNotificationListener extends NotificationListenerService {
             }
         }
         return text.isEmpty() ? title : text;
-    }
-
-    /** 5B 43 <utf8 caller text> padding FF - the iQube caller packet, no category byte. */
-    private static byte[] iqubeCallerPacket(String text) {
-        byte[] bytes = SafeText.truncateUtf8(text, 17)
-                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        byte[] packet = new byte[20];
-        packet[0] = 0x5B;
-        packet[1] = DATA_ID_CALLER;
-        System.arraycopy(bytes, 0, packet, 2, bytes.length);
-        packet[19] = (byte) 0xFF;
-        return packet;
     }
 
     @Override
