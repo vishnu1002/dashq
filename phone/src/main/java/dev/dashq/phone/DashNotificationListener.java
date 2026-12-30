@@ -60,8 +60,9 @@ public class DashNotificationListener extends NotificationListenerService {
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn) {
         if (sbn == null) return;
-        if (sbn.getKey().equals(callKey)) {
-            stopCallRepeat();
+        if (sbn.getKey().equals(callKey) && callRepeat != null) {
+            // Keep sending briefly; ringing/ongoing reposts refresh callUpdatedAt.
+            callUpdatedAt = System.currentTimeMillis() - (CALL_STALE_MS - 10_000L);
         }
         if (sbn.getKey().equals(navKey)) {
             stopNavRepeat();
