@@ -83,6 +83,8 @@ jobs:
           "${{ steps.apksigner.outputs.path }}" verify --verbose --print-certs \
             phone/build/outputs/apk/release/phone-release-signed.apk
 
+          rm -f phone/build/outputs/apk/release/phone-release-unsigned.apk
+
           echo "### Release signing" >> "$GITHUB_STEP_SUMMARY"
           echo "Signed and verified \`phone-release-signed.apk\`." >> "$GITHUB_STEP_SUMMARY"
 
