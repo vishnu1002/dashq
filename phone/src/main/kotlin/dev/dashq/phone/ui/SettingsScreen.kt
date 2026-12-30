@@ -58,6 +58,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
 @Composable
 fun SettingsContent(state: DashUiState, actions: DashActions) {
@@ -182,22 +184,30 @@ fun SettingsContent(state: DashUiState, actions: DashActions) {
 
         SettingsSection("Permissions & access") {
             val context = LocalContext.current
+            var permissionsVersion by remember { mutableStateOf(0) }
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { permissionsVersion++ }
             val bluetoothGranted =
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                    context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
-                        context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                } else {
-                    context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                remember(permissionsVersion) {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                            context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    } else {
+                        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    }
                 }
             val notificationsGranted =
-                if (android.os.Build.VERSION.SDK_INT >= 33) {
-                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                } else {
-                    true
+                remember(permissionsVersion) {
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    } else {
+                        true
+                    }
                 }
             val listenerEnabled =
-                Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
-                    ?.contains(context.packageName) == true
+                remember(permissionsVersion) {
+                    Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+                        ?.contains(context.packageName) == true
+                }
 
             PermissionRow(
                 title = "Bluetooth",
