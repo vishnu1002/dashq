@@ -19,8 +19,24 @@ android {
         versionName = "0.1.0"
     }
 
+    val releaseStoreFile = providers.gradleProperty("DASHQ_RELEASE_STORE_FILE").orNull
+
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = providers.gradleProperty("DASHQ_RELEASE_STORE_PASSWORD").get()
+                keyAlias = providers.gradleProperty("DASHQ_RELEASE_KEY_ALIAS").get()
+                keyPassword = providers.gradleProperty("DASHQ_RELEASE_KEY_PASSWORD").get()
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseStoreFile != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

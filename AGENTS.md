@@ -19,7 +19,7 @@ adb install -r phone\build\outputs\apk\debug\phone-debug.apk
 - Verify locally: `.\gradlew.bat spotlessCheck :phone:lintDebug :phone:testDebugUnitTest`; auto-format with `.\gradlew.bat spotlessApply`.
 - CI runs the same checks in `.github/workflows/checks.yml`.
 - Tests: JVM unit tests and Robolectric Compose UI tests under `src/test/java` / `src/test/kotlin`; no instrumented tests yet (see `docs/testing.md`).
-- Release builds use R8 + resource shrinking (`phone-release-unsigned.apk`, ~1.4 MB); sign before installing and smoke-test after dependency changes.
+- Release builds use R8 + resource shrinking (`phone-release.apk`, ~1.4 MB). Signing reads `DASHQ_RELEASE_*` Gradle properties from `~/.gradle/gradle.properties`; without them the APK is unsigned (`phone-release-unsigned.apk`). Smoke-test a signed release after dependency changes.
 - Once a change is verified (tests, and the emulator for UI), always install the debug APK on the user's phone before handing it back.
 
 ## Architecture

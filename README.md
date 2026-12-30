@@ -48,10 +48,10 @@ For a release build (R8 + resource shrinking):
 
 ```powershell
 .\gradlew.bat :phone:assembleRelease
-# phone\build\outputs\apk\release\phone-release-unsigned.apk   (~1.4 MB)
+# phone\build\outputs\apk\release\phone-release.apk   (~1.4 MB)
 ```
 
-The release APK is unsigned; sign it with your keystore (`apksigner sign ...`) before installing. R8 is enabled, so smoke-test a signed release on the phone after changing dependencies or reflection-heavy code.
+Release signing reads `DASHQ_RELEASE_STORE_FILE`, `DASHQ_RELEASE_STORE_PASSWORD`, `DASHQ_RELEASE_KEY_ALIAS` and `DASHQ_RELEASE_KEY_PASSWORD` from Gradle properties (normally `~/.gradle/gradle.properties`, never committed). Without them the build produces an unsigned `phone-release-unsigned.apk`, which you can sign manually with `apksigner sign ...`. R8 is enabled, so smoke-test a signed release on the phone after changing dependencies or reflection-heavy code.
 
 Once a change is verified (tests, plus the emulator for UI), install the debug APK on your phone.
 
