@@ -59,7 +59,7 @@ writes, and phone-side local features.
 | --- | --- | --- |
 | Phone status heartbeat `5B 4A` every 5s | DONE | Required for the cluster to stream telemetry |
 | Rider name `5B 52` | DONE | Shown briefly on the cluster welcome screen |
-| Caller name `5B 43 02` / number `5B 43 01` | DONE | Repeated every 2s while ringing; stays until the call ends |
+| Caller info `5B 43` | EXPERIMENTAL | Extracted to `CallerPacket`; single `5B 43 <utf8 max 17B>` packet repeated every 500ms (replaced older `5B 43 02`/`01` 2s format in `32e26aad` — verify on scooter) |
 
 ### Navigation (EXPERIMENTAL)
 

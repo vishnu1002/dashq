@@ -9,7 +9,6 @@ import dev.dashq.phone.IqubeFrame
 import dev.dashq.phone.core.RideSnapshot
 import dev.dashq.phone.data.RideRecord
 import java.util.Locale
-import kotlin.math.sin
 
 /**
  * Bridge between the Java BLE activity and the Compose UI.
@@ -19,11 +18,13 @@ import kotlin.math.sin
 object DashCompose {
     private const val MAX_RAW_LINES = 200
 
-    private var state by mutableStateOf(DashUiState())
+    internal var state by mutableStateOf(DashUiState())
+        private set
     private var preDemoState: DashUiState? = null
     private var nextRawId = 0L
     private var nextMessageId = 0L
     private var appVisible = false
+    private var pendingMessage: UiMessage? = null
 
     @JvmStatic
     fun setContent(
@@ -51,8 +52,25 @@ object DashCompose {
             state = state.copy(demoActive = true, link = "Demo running")
         } else {
             val previous = preDemoState
+            val current = state
             preDemoState = null
-            state = (previous ?: state).copy(demoActive = false, link = "Demo stopped")
+            state =
+                if (previous != null) {
+                    previous.copy(
+                        demoActive = false,
+                        link = "Demo stopped",
+                        rides = current.rides,
+                        overspeedLimit = current.overspeedLimit,
+                        serviceIntervalKm = current.serviceIntervalKm,
+                        serviceRemainingKm = current.serviceRemainingKm,
+                        debugLogs = current.debugLogs,
+                        rawLines = current.rawLines,
+                        lastEvent = current.lastEvent,
+                        message = current.message,
+                    )
+                } else {
+                    current.copy(demoActive = false, link = "Demo stopped")
+                }
         }
     }
 
@@ -116,6 +134,7 @@ object DashCompose {
                 powerKm = if (mode == "POWER") state.powerKm + 0.001 else state.powerKm,
             )
     }
+
     @JvmStatic
     fun applyFrame(
         frame: IqubeFrame,
@@ -243,14 +262,29 @@ object DashCompose {
     @JvmStatic
     fun setAppVisible(visible: Boolean) {
         appVisible = visible
-        if (!visible) state = state.copy(message = null)
+        if (!visible) {
+            state = state.copy(message = null)
+        } else if (pendingMessage != null) {
+            val next = pendingMessage
+            pendingMessage = null
+            state = state.copy(message = next)
+        }
     }
 
-    /** Shows a text-only message while an activity is on screen; background events stay silent. */
+    /**
+     * Shows a text-only message while an activity is on screen. If the activity is temporarily
+     * paused (for example, while a system file picker is open), the latest message is buffered and
+     * displayed as soon as the app returns to the foreground.
+     */
     @JvmStatic
     fun showMessage(text: String) {
-        if (!appVisible || text.isEmpty()) return
-        state = state.copy(message = UiMessage(++nextMessageId, text))
+        if (text.isEmpty()) return
+        val message = UiMessage(++nextMessageId, text)
+        if (!appVisible) {
+            pendingMessage = message
+            return
+        }
+        state = state.copy(message = message)
     }
 
     @JvmStatic
@@ -281,5 +315,15 @@ object DashCompose {
     @JvmStatic
     fun setLastEvent(event: String) {
         state = state.copy(lastEvent = event)
+    }
+
+    internal fun resetForTest() {
+        state = DashUiState()
+        preDemoState = null
+        nextRawId = 0L
+        nextMessageId = 0L
+        appVisible = false
+        pendingMessage = null
+        resetDemo()
     }
 }

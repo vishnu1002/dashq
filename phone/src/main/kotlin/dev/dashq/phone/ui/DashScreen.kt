@@ -1,8 +1,22 @@
 package dev.dashq.phone.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Home
@@ -10,14 +24,17 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,33 +44,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.ripple
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
 import dev.dashq.phone.data.sampleRides
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -71,6 +71,12 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
     var riderName by rememberSaveable { mutableStateOf("dashq") }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(state.tripSelected) {
+        if (state.tripSelected in 1..2) {
+            selectedTrip = state.tripSelected
+        }
+    }
 
     LaunchedEffect(state.demoActive) {
         if (state.demoActive) {
@@ -105,6 +111,7 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
                     )
 
                 TAB_SETTINGS -> SettingsContent(state, actions)
+
                 else -> DashboardContent(state = state, selectedTrip = selectedTrip)
             }
 
@@ -113,10 +120,10 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
                     message = message,
                     onDismiss = { actions.dismissMessage(message.id) },
                     modifier =
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
         }
@@ -221,11 +228,11 @@ private fun RowScope.NavBarEntry(
 
     Column(
         modifier =
-            Modifier
-                .weight(1f)
-                .then(clickModifier)
-                .padding(vertical = 8.dp)
-                .semantics { this.selected = selected },
+        Modifier
+            .weight(1f)
+            .then(clickModifier)
+            .padding(vertical = 8.dp)
+            .semantics { this.selected = selected },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -235,10 +242,10 @@ private fun RowScope.NavBarEntry(
         ) {
             Box(
                 modifier =
-                    Modifier
-                        .width(56.dp)
-                        .height(32.dp)
-                        .indication(interactionSource, ripple()),
+                Modifier
+                    .width(56.dp)
+                    .height(32.dp)
+                    .indication(interactionSource, ripple()),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

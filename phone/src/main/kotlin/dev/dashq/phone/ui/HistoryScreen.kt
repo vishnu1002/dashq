@@ -86,7 +86,8 @@ fun HistoryContent(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) actions.importRides(uri)
         }
-    val groups = remember(rides) { groupRidesByDay(rides, System.currentTimeMillis()) }
+    val todayKey = java.time.LocalDate.now()
+    val groups = remember(rides, todayKey) { groupRidesByDay(rides, System.currentTimeMillis()) }
     val bottomPadding = 24.dp
 
     LazyColumn(
@@ -561,7 +562,13 @@ private fun RideHistoryCard(ride: RideRecord, editable: Boolean, onDeleteRequest
                             DetailCell("Elapsed", formatDuration(rideElapsedSeconds(ride)), Modifier.weight(1f))
                             DetailCell(
                                 "Battery",
-                                if (ride.batteryStart >= 0) "${ride.batteryStart}% → ${ride.batteryEnd}%" else "--",
+                                if (ride.batteryStart >= 0 || ride.batteryEnd >= 0) {
+                                    val start = if (ride.batteryStart >= 0) "${ride.batteryStart}%" else "--"
+                                    val end = if (ride.batteryEnd >= 0) "${ride.batteryEnd}%" else "--"
+                                    "$start → $end"
+                                } else {
+                                    "--"
+                                },
                                 Modifier.weight(1f),
                             )
                         }

@@ -169,4 +169,17 @@ class RideHistoryStoreTest {
         assertEquals(1, added)
         assertEquals(listOf(1000L, 2000L), store.load().map { it.startedAt })
     }
+
+    @Test
+    fun deleteIsAtomicAndLeavesNoTempFile() {
+        val file = folder.newFile("rides.tsv")
+        val store = RideHistoryStore(file)
+        store.append(ride(1000))
+        store.append(ride(2000))
+
+        store.delete(1000)
+
+        assertEquals(listOf(2000L), store.load().map { it.startedAt })
+        assertTrue(!java.io.File(file.parentFile, "${file.name}.tmp").exists())
+    }
 }

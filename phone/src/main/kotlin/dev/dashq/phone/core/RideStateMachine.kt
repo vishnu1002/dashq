@@ -113,7 +113,7 @@ class RideStateMachine(private val pauseTimeoutMs: Long = 15 * 60 * 1000L) {
 
             Phase.PAUSED -> {
                 when {
-                    ignitionOn || speedKmh > 0 -> {
+                    ignitionOn -> {
                         phase = Phase.RIDING
                         recordSample(timestampMs, speedKmh, force = true)
                     }

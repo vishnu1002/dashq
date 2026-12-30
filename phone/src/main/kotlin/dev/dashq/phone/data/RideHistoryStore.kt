@@ -25,7 +25,12 @@ class RideHistoryStore(private val file: File) {
     fun delete(startedAt: Long) {
         if (!file.exists()) return
         val kept = load().filterNot { it.startedAt == startedAt }
-        file.writeText(kept.joinToString("") { it.toLine() + "\n" })
+        val tmp = File(file.parentFile ?: File("."), "${file.name}.tmp")
+        tmp.writeText(kept.joinToString("") { it.toLine() + "\n" })
+        if (!tmp.renameTo(file)) {
+            file.writeText(tmp.readText())
+            tmp.delete()
+        }
     }
 
     /** Appends rides that are not already stored. Returns how many were added. */
