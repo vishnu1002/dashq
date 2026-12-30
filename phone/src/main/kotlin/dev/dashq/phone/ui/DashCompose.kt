@@ -134,6 +134,7 @@ object DashCompose {
                 powerKm = if (mode == "POWER") state.powerKm + 0.001 else state.powerKm,
             )
     }
+
     @JvmStatic
     fun applyFrame(
         frame: IqubeFrame,

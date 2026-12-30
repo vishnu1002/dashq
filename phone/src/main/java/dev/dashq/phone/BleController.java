@@ -254,8 +254,7 @@ public final class BleController {
   private void setConnectedPref(boolean connected) {
     prefs().edit().putBoolean(PREF_CONNECTED, connected).apply();
     try {
-      TileService.requestListeningState(
-          context, new ComponentName(context, DashTileService.class));
+      TileService.requestListeningState(context, new ComponentName(context, DashTileService.class));
     } catch (Exception ignored) {
     }
   }
@@ -896,9 +895,7 @@ public final class BleController {
       if (Build.VERSION.SDK_INT >= 33) {
         int result =
             gatt.writeCharacteristic(
-                characteristic,
-                request.getData(),
-                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+                characteristic, request.getData(), BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
         started = result == android.bluetooth.BluetoothStatusCodes.SUCCESS;
       } else {
         characteristic.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);

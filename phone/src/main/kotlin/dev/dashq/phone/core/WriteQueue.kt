@@ -94,7 +94,6 @@ class WriteQueue(
         const val DEFAULT_MAX_SIZE = 16
         const val DEFAULT_MAX_RETRIES = 3
 
-        private fun isReplaceableLabel(label: String): Boolean =
-            label == "caller info" || label == "nav control" || label == "nav text"
+        private fun isReplaceableLabel(label: String): Boolean = label == "caller info" || label == "nav control" || label == "nav text"
     }
 }
