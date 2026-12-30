@@ -35,10 +35,31 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build Debug and Release APKs
-        run: ./gradlew :phone:assembleDebug :phone:assembleRelease
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && \
+             [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && \
+             [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+            trap 'rm -f "$KEYSTORE_FILE"' EXIT
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$KEYSTORE_FILE"
+            chmod 600 "$KEYSTORE_FILE"
+            export ORG_GRADLE_PROJECT_DASHQ_RELEASE_STORE_FILE="$KEYSTORE_FILE"
+            export ORG_GRADLE_PROJECT_DASHQ_RELEASE_STORE_PASSWORD="$KEYSTORE_PASSWORD"
+            export ORG_GRADLE_PROJECT_DASHQ_RELEASE_KEY_ALIAS="$KEY_ALIAS"
+            export ORG_GRADLE_PROJECT_DASHQ_RELEASE_KEY_PASSWORD="$KEY_PASSWORD"
+            echo "SIGNED_RELEASE=1" >> "$GITHUB_ENV"
+          else
+            echo "SIGNED_RELEASE=0" >> "$GITHUB_ENV"
+            echo "Release signing skipped (PR build or signing secrets missing)."
+          fi
+          ./gradlew :phone:assembleDebug :phone:assembleRelease
 
-      - name: Locate apksigner
-        id: apksigner
+      - name: Verify APK signatures
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           APKSIGNER="$(find "$SDK_ROOT/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
@@ -46,47 +67,23 @@ jobs:
             echo "apksigner not found under $SDK_ROOT/build-tools"
             exit 1
           fi
-          echo "path=$APKSIGNER" >> "$GITHUB_OUTPUT"
-          echo "Found apksigner: $APKSIGNER"
 
-      - name: Verify debug APK signature
-        run: |
-          "${{ steps.apksigner.outputs.path }}" verify --verbose --print-certs \
+          "$APKSIGNER" verify --verbose --print-certs \
             phone/build/outputs/apk/debug/phone-debug.apk
 
-      - name: Sign and verify release APK (when secrets are set)
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "Release signing secrets not configured; uploading phone-release-unsigned.apk only."
-            echo "### Release signing" >> "$GITHUB_STEP_SUMMARY"
-            echo "Skipped — configure \`KEYSTORE_BASE64\`, \`KEYSTORE_PASSWORD\`, \`KEY_ALIAS\`, and \`KEY_PASSWORD\` repository secrets to produce \`phone-release-signed.apk\`." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          if [ "$SIGNED_RELEASE" = "1" ]; then
+            "$APKSIGNER" verify --verbose --print-certs \
+              phone/build/outputs/apk/release/phone-release.apk
+            {
+              echo "### Release signing"
+              echo "Signed and verified \`phone-release.apk\` with the repository keystore."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "### Release signing"
+              echo "Skipped — signing secrets are only used on non-PR runs."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
-
-          KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
-          trap 'rm -f "$KEYSTORE_FILE"' EXIT
-          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$KEYSTORE_FILE"
-
-          "${{ steps.apksigner.outputs.path }}" sign \
-            --ks "$KEYSTORE_FILE" \
-            --ks-pass "env:KEYSTORE_PASSWORD" \
-            --ks-key-alias "$KEY_ALIAS" \
-            --key-pass "env:KEY_PASSWORD" \
-            --out phone/build/outputs/apk/release/phone-release-signed.apk \
-            phone/build/outputs/apk/release/phone-release-unsigned.apk
-
-          "${{ steps.apksigner.outputs.path }}" verify --verbose --print-certs \
-            phone/build/outputs/apk/release/phone-release-signed.apk
-
-          rm -f phone/build/outputs/apk/release/phone-release-unsigned.apk
-
-          echo "### Release signing" >> "$GITHUB_STEP_SUMMARY"
-          echo "Signed and verified \`phone-release-signed.apk\`." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4
