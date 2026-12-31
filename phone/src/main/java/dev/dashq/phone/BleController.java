@@ -75,6 +75,8 @@ public final class BleController {
   public static final String PREF_OVERSPEED = "overspeed_kmh";
   public static final String PREF_SERVICE_INTERVAL = "service_interval_km";
   public static final String PREF_SERVICE_ODO = "service_odo";
+  private static final String PREF_TRIP_A = "trip_a_tenths";
+  private static final String PREF_TRIP_B = "trip_b_tenths";
   public static final String ALERT_CHANNEL = "dashq_alerts";
 
   private static final UUID SERVICE_UUID = UUID.fromString("5456534D-5647-5341-5342-454E544F5251");
@@ -146,6 +148,11 @@ public final class BleController {
     serviceOdo = prefs.getInt(PREF_SERVICE_ODO, 0);
     DashCompose.setOverspeedLimit(overspeedLimit);
     DashCompose.setServiceIntervalKm(serviceIntervalKm);
+    long savedTripA = prefs.getLong(PREF_TRIP_A, -1);
+    long savedTripB = prefs.getLong(PREF_TRIP_B, -1);
+    if (savedTripA >= 0 && savedTripB >= 0) {
+      DashCompose.setTripMeters(savedTripA / 10.0, savedTripB / 10.0);
+    }
 
     rideStore = new RideHistoryStore(new File(context.getFilesDir(), "rides.tsv"));
     DashCompose.setRides(rideStore.load());
@@ -179,6 +186,15 @@ public final class BleController {
 
   private SharedPreferences prefs() {
     return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+  }
+
+  private void saveTripMeters() {
+    if (lastTripA < 0 || lastTripB < 0) return;
+    prefs()
+        .edit()
+        .putLong(PREF_TRIP_A, Math.round(lastTripA * 10))
+        .putLong(PREF_TRIP_B, Math.round(lastTripB * 10))
+        .apply();
   }
 
   // ------------------------------------------------------------------ logging
@@ -455,7 +471,9 @@ public final class BleController {
 
   public void disconnect() {
     userDisconnected = true;
+    stopScan();
     finalizeRide();
+    saveTripMeters();
     pendingDevice = null;
     setConnectedPref(false);
     BleLink.setWriter(null);
@@ -653,6 +671,7 @@ public final class BleController {
               stopStatusLoop();
               if (g == gatt) {
                 finalizeRide();
+                saveTripMeters();
                 BleLink.setWriter(null);
                 writeCharacteristic = null;
                 writeQueue.clear();
@@ -803,6 +822,10 @@ public final class BleController {
         projectedRange = insight.getProjectedRangeKm();
       }
       DashCompose.applyFrame(frame, rideToShow, kmPerPercent, projectedRange);
+      if (frame.dataId == IqubeFrame.DATA_SPEED) {
+        if (frame.tripMode == 1) lastTripA = frame.trip;
+        if (frame.tripMode == 2) lastTripB = frame.trip;
+      }
       if (frame.dataId == IqubeFrame.DATA_TRIP) {
         if (lastTripA > 0.5 && frame.tripA < lastTripA - 0.5) {
           event(String.format(Locale.ROOT, "TRIP A reset (was %.1f km)", lastTripA));

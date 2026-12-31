@@ -152,6 +152,8 @@ object DashCompose {
                         odometer = frame.odometer,
                         mode = frame.mode,
                         ignition = frame.ignitionOn,
+                        tripA = if (frame.tripMode == 1) frame.trip else current.tripA,
+                        tripB = if (frame.tripMode == 2) frame.trip else current.tripB,
                     )
                 }
 
@@ -300,6 +302,11 @@ object DashCompose {
     @JvmStatic
     fun setOverspeedLimit(kmh: Int) {
         state = state.copy(overspeedLimit = kmh)
+    }
+
+    @JvmStatic
+    fun setTripMeters(tripA: Double, tripB: Double) {
+        state = state.copy(tripA = tripA, tripB = tripB)
     }
 
     @JvmStatic

@@ -1,5 +1,8 @@
 package dev.dashq.phone.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
@@ -36,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,11 +53,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import dev.dashq.phone.data.sampleRides
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,8 +96,11 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
         }
     }
 
+    DashFullscreen(enabled = tab == TAB_DASHBOARD)
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             DashNavigationBar(
                 selected = tab,
@@ -110,7 +121,7 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
                         onOpenSettings = { tab = TAB_SETTINGS },
                     )
 
-                TAB_SETTINGS -> SettingsContent(state, actions)
+                TAB_SETTINGS -> SettingsContent(state, actions, riderName, { riderName = it })
 
                 else -> DashboardContent(state = state, selectedTrip = selectedTrip)
             }
@@ -141,7 +152,6 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
                 selectedTrip = selectedTrip,
                 onSelectTrip = { selectedTrip = it },
                 riderName = riderName,
-                onRiderNameChange = { riderName = it },
                 onClose = {
                     scope.launch {
                         sheetState.hide()
@@ -151,6 +161,33 @@ fun DashScreen(state: DashUiState, actions: DashActions) {
             )
         }
     }
+}
+
+@Composable
+private fun DashFullscreen(enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(enabled) {
+        val window = view.context.findActivity()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        if (controller != null) {
+            if (enabled) {
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.statusBars())
+            } else {
+                controller.show(WindowInsetsCompat.Type.statusBars())
+            }
+        }
+        onDispose {
+            if (enabled) controller?.show(WindowInsetsCompat.Type.statusBars())
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 private enum class NavDest(

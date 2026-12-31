@@ -1,10 +1,8 @@
 package dev.dashq.phone.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,8 +23,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,9 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,7 +53,6 @@ fun RideDetailsContent(
     selectedTrip: Int,
     onSelectTrip: (Int) -> Unit,
     riderName: String,
-    onRiderNameChange: (String) -> Unit,
     onClose: () -> Unit,
 ) {
     Column(
@@ -74,7 +68,6 @@ fun RideDetailsContent(
             riderName = riderName,
             onClose = onClose,
         )
-        ConnectionCard(state = state, actions = actions)
         ThisRideCard(state = state)
         VehicleSpecsRow(state = state)
         TripMetersCard(
@@ -83,11 +76,7 @@ fun RideDetailsContent(
             onSelectTrip = onSelectTrip,
             actions = actions,
         )
-        RiderNameRow(
-            riderName = riderName,
-            onRiderNameChange = onRiderNameChange,
-            actions = actions,
-        )
+        ConnectionButton(state = state, actions = actions)
     }
 }
 
@@ -102,13 +91,13 @@ private fun SheetHeader(clusterName: String, riderName: String, onClose: () -> U
             Text(
                 text = "Ride details",
                 style = MaterialTheme.typography.titleLarge,
-                fontSize = 16.sp,
+                fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = "Cluster ${clusterName.ifBlank { "--" }} · Rider: ${riderName.ifBlank { "dashq" }}",
                 style = MaterialTheme.typography.bodySmall,
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -122,9 +111,9 @@ private fun SheetHeader(clusterName: String, riderName: String, onClose: () -> U
         ) {
             Text(
                 text = "Done",
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.labelLarge,
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
         }
@@ -133,126 +122,51 @@ private fun SheetHeader(clusterName: String, riderName: String, onClose: () -> U
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ConnectionCard(state: DashUiState, actions: DashActions) {
+private fun ConnectionButton(state: DashUiState, actions: DashActions) {
     val tap = rememberTap()
-    val active = state.link.contains("ready", true) || state.link.contains("awake", true)
     val busy = isLinkBusy(state.link)
-    val dotColor = if (active) DashColors.Online else Color.White.copy(alpha = 0.24f)
-
-    InnerCard(
-        fill = MaterialTheme.colorScheme.surfaceContainerLow,
-        borderColor = MaterialTheme.colorScheme.outlineVariant,
-        padding = PaddingValues(14.dp),
-    ) {
+    val active = isLinkConnected(state.link) || busy
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(modifier = Modifier.size(9.dp).background(dotColor, CircleShape))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = state.clusterName.ifBlank { "Scooter" },
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (busy) {
-                            LoadingIndicator(modifier = Modifier.size(12.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                        }
-                        Text(
-                            text = state.link.ifBlank { "Idle" },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+            if (busy) {
+                LoadingIndicator(modifier = Modifier.size(32.dp))
+                Spacer(modifier = Modifier.width(10.dp))
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            IgnitionPill(ignition = state.ignition, mode = state.mode)
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(
-                onClick = { tap { actions.connect() } },
-                modifier = Modifier.weight(1f).height(40.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(),
-                contentPadding = PaddingValues(horizontal = 12.dp),
-            ) {
-                Text("Connect", style = MaterialTheme.typography.labelLarge, fontSize = 11.sp)
-            }
-            OutlinedButton(
-                onClick = { tap { actions.disconnect() } },
-                modifier = Modifier.weight(1f).height(40.dp),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                contentPadding = PaddingValues(horizontal = 12.dp),
-            ) {
-                Text("Disconnect", style = MaterialTheme.typography.labelLarge, fontSize = 11.sp)
-            }
-        }
-        Text(
-            text =
-            "SKU ${state.clusterSku.ifBlank { "--" }} · rev " +
-                "${if (state.clusterRevision >= 0) state.clusterRevision else "--"}\n" +
-                "FW ${state.clusterVersion.ifBlank { "--" }}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            lineHeight = 15.sp,
-            letterSpacing = 0.em,
-        )
-        if (state.lastEvent.isNotEmpty()) {
             Text(
-                text = state.lastEvent,
-                style = MaterialTheme.typography.bodySmall,
-                fontSize = 10.sp,
+                text = state.link.ifBlank { "Idle" }.removeSuffix("..."),
+                style = MaterialTheme.typography.bodyMedium,
+                fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-@Composable
-private fun IgnitionPill(ignition: Boolean?, mode: String) {
-    val text =
-        when (ignition) {
-            true -> "IGN: ON"
-            false -> "IGN: OFF"
-            null -> "IGN: --"
+        Button(
+            onClick = { tap { if (active) actions.disconnect() else actions.connect() } },
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = CircleShape,
+            border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+            colors =
+            if (active) {
+                ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                )
+            } else {
+                ButtonDefaults.buttonColors()
+            },
+            contentPadding = PaddingValues(horizontal = 16.dp),
+        ) {
+            Text(
+                text = if (active) "Disconnect" else "Connect",
+                style = MaterialTheme.typography.labelLarge,
+                fontSize = 16.sp,
+            )
         }
-    val color =
-        if (ignition == true) modeAccentColor(mode) else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            style = MaterialTheme.typography.labelMedium,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.08.em,
-            color = color,
-            maxLines = 1,
-        )
     }
 }
 
@@ -280,6 +194,7 @@ private fun ThisRideCard(state: DashUiState) {
                     Text(
                         text = "PAUSED",
                         style = MaterialTheme.typography.labelSmall,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = accent,
                     )
@@ -302,7 +217,7 @@ private fun ThisRideCard(state: DashUiState) {
         Text(
             text = "Elapsed ${formatDuration(state.elapsedSeconds)}",
             style = MaterialTheme.typography.bodySmall,
-            fontSize = 10.sp,
+            fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(
@@ -363,6 +278,7 @@ private fun ModeStat(label: String, value: String, color: Color, modifier: Modif
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = color,
             maxLines = 1,
@@ -371,6 +287,7 @@ private fun ModeStat(label: String, value: String, color: Color, modifier: Modif
         Text(
             text = value,
             style = MaterialTheme.typography.labelSmall,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             letterSpacing = 0.em,
@@ -451,7 +368,7 @@ private fun SpecTile(label: String, value: String, sub: String, modifier: Modifi
         Text(
             text = label.uppercase(),
             style = MaterialTheme.typography.labelSmall,
-            fontSize = 8.sp,
+            fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
@@ -459,7 +376,7 @@ private fun SpecTile(label: String, value: String, sub: String, modifier: Modifi
         Text(
             text = value,
             style = MaterialTheme.typography.titleSmall,
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
@@ -468,7 +385,7 @@ private fun SpecTile(label: String, value: String, sub: String, modifier: Modifi
         Text(
             text = sub,
             style = MaterialTheme.typography.labelSmall,
-            fontSize = 8.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -477,7 +394,7 @@ private fun SpecTile(label: String, value: String, sub: String, modifier: Modifi
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TripMetersCard(
     state: DashUiState,
@@ -509,40 +426,29 @@ private fun TripMetersCard(
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
             ) {
                 Text(
-                    text = "Reset Active",
+                    text = "Reset Trip",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TripSelectCard(
-                trip = 1,
-                km = state.tripA,
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SegmentedButton(
                 selected = selectedTrip == 1,
-                onSelect = { onSelectTrip(1) },
-                onResetRequest = { pendingReset = 1 },
-                modifier = Modifier.weight(1f),
+                onClick = { tap { onSelectTrip(1) } },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                modifier = Modifier.weight(1f).height(56.dp),
+                label = { TripSegmentLabel(trip = 1, km = state.tripA) },
             )
-            TripSelectCard(
-                trip = 2,
-                km = state.tripB,
+            SegmentedButton(
                 selected = selectedTrip == 2,
-                onSelect = { onSelectTrip(2) },
-                onResetRequest = { pendingReset = 2 },
-                modifier = Modifier.weight(1f),
+                onClick = { tap { onSelectTrip(2) } },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                modifier = Modifier.weight(1f).height(56.dp),
+                label = { TripSegmentLabel(trip = 2, km = state.tripB) },
             )
         }
-        Text(
-            text = "Tap to preview a trip. Long-press or reset to send a reset command.",
-            style = MaterialTheme.typography.bodySmall,
-            fontSize = 10.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 
     if (pendingReset != 0) {
@@ -561,93 +467,29 @@ private fun TripMetersCard(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TripSelectCard(
-    trip: Int,
-    km: Double,
-    selected: Boolean,
-    onSelect: () -> Unit,
-    onResetRequest: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val tap = rememberTap()
-    val shape = RoundedCornerShape(12.dp)
-    val background = if (selected) Color.White else MaterialTheme.colorScheme.surfaceContainerHighest
-    val contentColor = if (selected) Color.Black else MaterialTheme.colorScheme.onSurface
-    val borderColor = if (selected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
-
-    Column(
-        modifier =
-        modifier
-            .clip(shape)
-            .background(background)
-            .border(1.dp, borderColor, shape)
-            .combinedClickable(
-                role = Role.RadioButton,
-                onClick = { tap { onSelect() } },
-                onLongClick = { tap { onResetRequest() } },
-            )
-            .semantics { this.selected = selected }
-            .padding(10.dp),
-    ) {
+private fun TripSegmentLabel(trip: Int, km: Double) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = "TRIP ${if (trip == 2) "B" else "A"}",
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            color = contentColor.copy(alpha = 0.70f),
             letterSpacing = 0.08.em,
         )
-        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = String.format(Locale.ROOT, "%.1f km", km),
-            style = MaterialTheme.typography.titleLarge,
-            fontSize = 18.sp,
+            style = MaterialTheme.typography.titleSmall,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            color = contentColor,
             maxLines = 1,
         )
     }
 }
 
-@Composable
-private fun RiderNameRow(
-    riderName: String,
-    onRiderNameChange: (String) -> Unit,
-    actions: DashActions,
-) {
-    val tap = rememberTap()
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OutlinedTextField(
-            value = riderName,
-            onValueChange = onRiderNameChange,
-            placeholder = { Text("Rider name", style = MaterialTheme.typography.bodyMedium) },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium,
-            shape = RoundedCornerShape(12.dp),
-            colors = dashTextFieldColors(),
-            modifier = Modifier.weight(1f),
-        )
-        Button(
-            onClick = { tap { actions.sendRiderName(riderName) } },
-            modifier = Modifier.height(52.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(),
-            contentPadding = PaddingValues(horizontal = 18.dp),
-        ) {
-            Text(
-                text = "Send",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.04.em,
-            )
-        }
-    }
-}
+private fun isLinkConnected(link: String): Boolean = link.equals("connected", true) ||
+    link.contains("ready", true) ||
+    link.contains("awake", true)
 
 private fun isLinkBusy(link: String): Boolean = link.contains("Waiting", true) ||
     link.contains("Connecting", true) ||

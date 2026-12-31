@@ -45,11 +45,12 @@ writes, and phone-side local features.
 
 - Dark full-screen TFT redesign (Material 3 Expressive): fixed obsidian theme, bundled Barlow Condensed/Inter fonts, edge-to-edge layout.
 - Adaptive navy/sky app icon and dark launch/splash theme.
-- Dash tab: full-screen speed fill, scanline overlay, edge tick rails, large speed numeral with mode pill, and bottom telemetry row (selected trip, range + battery, odometer).
+- History and Settings use a compact 48dp frosted-glass Material 3 top app bar (Haze blur, noise and dark tint) that extends behind the system status bar and overlays scrolling content, with an 18sp Barlow title and overflow/status actions on the right.
+- Dash tab: full-screen speed fill, scanline overlay, edge tick rails, large speed numeral with mode pill, and bottom telemetry row (selected trip, range + battery, odometer). The system status bar is hidden on the Dash tab for an immersive full-screen view.
 - Floating pill navigation: History - Dash - Settings, selected white pill, haptics. Hold Dash (when selected) to open Ride details; holding Dash from another tab selects Dash.
-- Ride details sheet (ModalBottomSheet): connection/cluster status and Connect/Disconnect, read-only ignition, cluster metadata/last event, This Ride metrics (including paused/elapsed), efficiency/speed limit/service, trip A/B selection + reset confirmation, and rider name send.
+- Ride details sheet (ModalBottomSheet): centered connection status with loading indicator and no trailing ellipsis, a full-width pill-shaped Connect/Disconnect button below the trip section that also cancels a connection attempt, This Ride metrics (including paused/elapsed), efficiency/speed limit/service, and trip A/B selection using a Material single-choice segmented button with selected check indicator + reset confirmation. Trip A/B update from `0x10` (active trip) and `0x19`, and the last known meters are saved across restarts when the link ends.
 - Text-only in-app messages (top pill, no icon): BLE confirmations and errors show while the app is visible and stay silent in the background; connection state and alerts use the dashboard/notifications.
-- Settings order: Alerts, Maintenance, Permissions, Demo, then Debug logs (with log console when enabled). Permission rows show Bluetooth, notification and notification-access status, refreshed on resume.
+- Settings order: Alerts, Maintenance, Rider name, Permissions, Demo, then Debug logs (with log console when enabled). Permission rows show Bluetooth, notification and notification-access status, refreshed on resume.
 - Raw frame log with auto-scroll, Clear log and Mark buttons.
 - Persistent log file: `Android/data/dev.dashq.phone/files/logs/dashq-*.log`.
 

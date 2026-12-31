@@ -207,12 +207,11 @@ class DashScreenTest {
         compose.onNodeWithText("Ride details").assertExists()
         compose.onNodeWithText("Cluster TVSiQUBEBA529", substring = true).assertExists()
         compose.onNodeWithText("Rider: dashq", substring = true).assertExists()
-        compose.onNodeWithText("TVSiQUBEBA529").assertExists()
         compose.onNodeWithText("Ready").assertExists()
-        compose.onNodeWithText("IGN: ON").assertExists()
-        compose.onNodeWithText("SKU SKU123 · rev 42", substring = true).assertExists()
-        compose.onNodeWithText("FW 1.2.3", substring = true).assertExists()
-        compose.onNodeWithText("Telemetry active").assertExists()
+        compose.onNodeWithText("IGN: ON").assertDoesNotExist()
+        compose.onNodeWithText("SKU", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("FW", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Telemetry active").assertDoesNotExist()
 
         compose.onNodeWithText("12.34 km · 60m 00s").assertExists()
         compose.onNodeWithText("PAUSED").assertExists()
@@ -231,12 +230,26 @@ class DashScreenTest {
         compose.onNodeWithText("10.5 km").assertExists()
         compose.onNodeWithText("22.7 km").assertExists()
 
-        clickText("Connect")
-        assertEquals(1, actions.connected)
+        compose.onNodeWithText("Connect").assertDoesNotExist()
         clickText("Disconnect")
+        assertEquals(0, actions.connected)
         assertEquals(1, actions.disconnected)
         assertNull(actions.resetTripNumber)
         assertNull(actions.demoActive)
+    }
+
+    @Test
+    fun disconnectCancelsAnInProgressConnection() {
+        setContent(DashUiState(link = "Scanning for TVS iQube..."))
+
+        openRideDetails()
+
+        compose.onNodeWithText("Connect").assertDoesNotExist()
+        compose.onNodeWithText("Scanning for TVS iQube").assertExists()
+        compose.onNodeWithText("Scanning for TVS iQube...").assertDoesNotExist()
+        clickText("Disconnect")
+        assertEquals(0, actions.connected)
+        assertEquals(1, actions.disconnected)
     }
 
     @Test
@@ -246,22 +259,25 @@ class DashScreenTest {
         openRideDetails()
 
         compose.onNodeWithText("Idle").assertExists()
-        compose.onNodeWithText("IGN: --").assertExists()
-        compose.onNodeWithText("SKU -- · rev --", substring = true).assertExists()
-        compose.onNodeWithText("FW --", substring = true).assertExists()
+        compose.onNodeWithText("IGN: --").assertDoesNotExist()
+        compose.onNodeWithText("Disconnect").assertDoesNotExist()
+        clickText("Connect")
+        assertEquals(1, actions.connected)
+        assertEquals(0, actions.disconnected)
     }
 
     @Test
-    fun riderNameIsSentFromTheSheetAndUpdatesHeader() {
+    fun riderNameIsSentFromSettingsAndUpdatesSheetHeader() {
         setContent(DashUiState())
 
-        openRideDetails()
-
+        compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("dashq").performScrollTo().performTextReplacement("Aarav")
-        compose.onNodeWithText("Rider: Aarav", substring = true).assertExists()
         clickText("Send")
-
         assertEquals("Aarav", actions.sentRiderName)
+
+        compose.onNodeWithText("Dash").performClick()
+        openRideDetails()
+        compose.onNodeWithText("Rider: Aarav", substring = true).assertExists()
     }
 
     @Test
@@ -283,20 +299,19 @@ class DashScreenTest {
     }
 
     @Test
-    fun resetActiveTripNeedsConfirmationAndLongPressWorksToo() {
+    fun resetActiveTripNeedsConfirmation() {
         setContent(DashUiState(tripA = 10.5, tripB = 22.7))
 
         openRideDetails()
 
-        clickText("Reset Active")
+        clickText("Reset Trip")
         compose.onNodeWithText("Reset Trip A?").assertExists()
         assertNull(actions.resetTripNumber)
         clickText("Reset")
         assertEquals(1, actions.resetTripNumber)
 
-        compose
-            .onNode(hasText("TRIP B") and hasClickAction())
-            .performSemanticsAction(SemanticsActions.OnLongClick)
+        clickText("TRIP B")
+        clickText("Reset Trip")
         compose.onNodeWithText("Reset Trip B?").assertExists()
         clickText("Reset")
         assertEquals(2, actions.resetTripNumber)
@@ -349,7 +364,7 @@ class DashScreenTest {
         compose.onNodeWithText("Settings").performClick()
 
         val y =
-            listOf("ALERTS", "MAINTENANCE", "PERMISSIONS & ACCESS", "DEMO", "DEBUG LOGS")
+            listOf("ALERTS", "MAINTENANCE", "RIDER NAME", "PERMISSIONS & ACCESS", "DEMO", "DEBUG LOGS")
                 .map { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
         assertEquals(y.sorted(), y)
     }

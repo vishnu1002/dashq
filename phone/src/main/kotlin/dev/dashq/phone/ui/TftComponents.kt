@@ -10,27 +10,34 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -41,6 +48,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 
 /** M3 card used by History, Settings and the ride sheet. */
 @Composable
@@ -77,6 +89,69 @@ fun InnerCard(
         border = BorderStroke(1.dp, borderColor),
     ) {
         Column(modifier = Modifier.padding(padding), content = content)
+    }
+}
+
+val DashTopAppBarHeight = 48.dp
+private val frostBlurRadius = 30.dp /** blur strength (bigger = more frosted) */
+private const val FROST_NOISE = 0.20f /** grain */
+private const val FROST_TINT_ALPHA = 0.50f /** dark tint over the blur (higher = less see-through) */
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DashTopAppBar(
+    title: String,
+    hazeState: HazeState,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val background = MaterialTheme.colorScheme.background
+    val blurStyle =
+        remember(background) {
+            HazeBlurStyle {
+                blurRadius(frostBlurRadius)
+                noiseFactor(FROST_NOISE)
+                backgroundColor(background)
+                colorEffects(listOf(HazeColorEffect.tint(background.copy(alpha = FROST_TINT_ALPHA))))
+            }
+        }
+    Box(
+        modifier =
+        modifier
+            .fillMaxWidth()
+            .hazeBlur(input = HazeInput.Sources(hazeState), style = blurStyle)
+            .drawBehind {
+                drawLine(
+                    color = Color.White.copy(alpha = 0.12f),
+                    start = Offset(0f, size.height),
+                    end = Offset(size.width, size.height),
+                    strokeWidth = 1.dp.toPx(),
+                )
+            },
+    ) {
+        TopAppBar(
+            title = {
+                Text(
+                    text = title,
+                    style =
+                    MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = BarlowDisplay,
+                        fontSize = 18.sp,
+                        lineHeight = 22.sp,
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            },
+            modifier = Modifier.fillMaxWidth().statusBarsPadding(),
+            actions = actions,
+            expandedHeight = DashTopAppBarHeight,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent,
+            ),
+        )
     }
 }
 
@@ -163,9 +238,9 @@ fun DashAlertDialog(
             TextButton(
                 onClick = onConfirm,
                 colors =
-                    ButtonDefaults.textButtonColors(
-                        contentColor = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    ),
+                ButtonDefaults.textButtonColors(
+                    contentColor = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                ),
             ) {
                 Text(confirmLabel)
             }
@@ -189,9 +264,9 @@ fun MetricTile(
 ) {
     Column(
         modifier =
-            modifier
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(12.dp))
-                .padding(horizontal = 4.dp, vertical = 8.dp),
+        modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(12.dp))
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -215,24 +290,21 @@ fun String.isPowerMode(): Boolean = equals("POWER", ignoreCase = true) || equals
 
 fun String.isEcoMode(): Boolean = equals("ECO", ignoreCase = true)
 
-fun modeAccentColor(mode: String): Color =
-    when {
-        mode.isPowerMode() -> DashColors.Power
-        mode.isEcoMode() -> DashColors.Eco
-        else -> Color(0xFF9CA3AF)
-    }
+fun modeAccentColor(mode: String): Color = when {
+    mode.isPowerMode() -> DashColors.Power
+    mode.isEcoMode() -> DashColors.Eco
+    else -> Color(0xFF9CA3AF)
+}
 
-fun modeDeepColor(mode: String): Color =
-    when {
-        mode.isPowerMode() -> DashColors.PowerDeep
-        mode.isEcoMode() -> DashColors.EcoDeep
-        else -> Color(0xFF374151)
-    }
+fun modeDeepColor(mode: String): Color = when {
+    mode.isPowerMode() -> DashColors.PowerDeep
+    mode.isEcoMode() -> DashColors.EcoDeep
+    else -> Color(0xFF374151)
+}
 
 /** Bottom inset plus room for navigation and a comfortable gap. */
 @Composable
-fun navBottomClearance(): Dp =
-    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
+fun navBottomClearance(): Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
 
 /** Short vibration for custom tap handlers. */
 @Composable

@@ -13,13 +13,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -62,6 +64,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.dashq.phone.data.LifetimeStats
 import dev.dashq.phone.data.RideRecord
 import dev.dashq.phone.data.SpeedSample
@@ -76,6 +81,7 @@ fun HistoryContent(
     onOpenSettings: () -> Unit = {},
 ) {
     val tap = rememberTap()
+    val hazeState = rememberHazeState()
     var menuOpen by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<RideRecord?>(null) }
     val exportLauncher =
@@ -89,60 +95,68 @@ fun HistoryContent(
     val todayKey = java.time.LocalDate.now()
     val groups = remember(rides, todayKey) { groupRidesByDay(rides, System.currentTimeMillis()) }
     val bottomPadding = 24.dp
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 28.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item(key = "history-header") {
-            HistoryHeader(
-                demoActive = !editable,
-                menuOpen = menuOpen,
-                onMenuOpen = { tap { menuOpen = true } },
-                onMenuDismiss = { menuOpen = false },
-                onExport = {
-                    menuOpen = false
-                    tap { exportLauncher.launch("dashq-rides.csv") }
-                },
-                onImport = {
-                    menuOpen = false
-                    tap {
-                        importLauncher.launch(
-                            arrayOf("text/csv", "text/*", "application/octet-stream"),
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
+            contentPadding =
+            PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = topInset + DashTopAppBarHeight + 8.dp,
+                bottom = bottomPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (rides.isEmpty()) {
+                item(key = "history-empty") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 72.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "No rides yet",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                },
-                onOpenSettings = { tap { onOpenSettings() } },
-                editable = editable,
-            )
-        }
-
-        if (rides.isEmpty()) {
-            item(key = "history-empty") {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 72.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "No rides yet",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                }
+            } else {
+                item(key = "summary") {
+                    HistorySummaryCard(remember(rides) { LifetimeStats.from(rides) })
+                }
+                items(groups, key = { it.epochDay }) { group ->
+                    RideDaySection(
+                        group = group,
+                        editable = editable,
+                        onDeleteRequest = { pendingDelete = it },
                     )
                 }
             }
-        } else {
-            item(key = "summary") {
-                HistorySummaryCard(remember(rides) { LifetimeStats.from(rides) })
-            }
-            items(groups, key = { it.epochDay }) { group ->
-                RideDaySection(
-                    group = group,
-                    editable = editable,
-                    onDeleteRequest = { pendingDelete = it },
-                )
-            }
         }
+        HistoryHeader(
+            hazeState = hazeState,
+            demoActive = !editable,
+            menuOpen = menuOpen,
+            onMenuOpen = { tap { menuOpen = true } },
+            onMenuDismiss = { menuOpen = false },
+            onExport = {
+                menuOpen = false
+                tap { exportLauncher.launch("dashq-rides.csv") }
+            },
+            onImport = {
+                menuOpen = false
+                tap {
+                    importLauncher.launch(
+                        arrayOf("text/csv", "text/*", "application/octet-stream"),
+                    )
+                }
+            },
+            onOpenSettings = { tap { onOpenSettings() } },
+            editable = editable,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 
     pendingDelete?.let { ride ->
@@ -164,6 +178,7 @@ fun HistoryContent(
 
 @Composable
 private fun HistoryHeader(
+    hazeState: HazeState,
     demoActive: Boolean,
     editable: Boolean,
     menuOpen: Boolean,
@@ -172,56 +187,57 @@ private fun HistoryHeader(
     onExport: () -> Unit,
     onImport: () -> Unit,
     onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "HISTORY",
-            style = MaterialTheme.typography.headlineLarge.copy(fontFamily = BarlowDisplay),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (demoActive) {
-                Box(
-                    modifier =
-                    Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onOpenSettings),
-                ) {
-                    StatusPill(text = "Demo running", dotColor = DashColors.Online)
-                }
-            }
-            if (editable) {
-                Box {
-                    IconButton(onClick = onMenuOpen) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "History options",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = menuOpen,
-                        onDismissRequest = onMenuDismiss,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        shape = RoundedCornerShape(16.dp),
+    DashTopAppBar(
+        title = "HISTORY",
+        hazeState = hazeState,
+        modifier = modifier,
+        actions = {
+            Row(
+                modifier = Modifier.padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (demoActive) {
+                    Box(
+                        modifier =
+                        Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onOpenSettings),
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("Export rides", style = MaterialTheme.typography.bodyMedium) },
-                            onClick = onExport,
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Import rides", style = MaterialTheme.typography.bodyMedium) },
-                            onClick = onImport,
-                        )
+                        StatusPill(text = "Demo running", dotColor = DashColors.Online)
+                    }
+                }
+                if (editable) {
+                    Box {
+                        IconButton(onClick = onMenuOpen) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "History options",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = onMenuDismiss,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = RoundedCornerShape(16.dp),
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Export rides", style = MaterialTheme.typography.bodyMedium) },
+                                onClick = onExport,
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Import rides", style = MaterialTheme.typography.bodyMedium) },
+                                onClick = onImport,
+                            )
+                        }
                     }
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable

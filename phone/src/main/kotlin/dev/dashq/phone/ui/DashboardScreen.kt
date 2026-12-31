@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -73,7 +72,6 @@ fun DashboardContent(state: DashUiState, selectedTrip: Int) {
             modifier =
             Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
                 .padding(bottom = bottomPad)
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -132,12 +130,11 @@ private fun TickRails(fraction: Float, visible: Boolean) {
     // Same placement/feel as index2.html: rails above the TRIP/ODO telemetry row.
     Box(
         modifier =
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(top = 80.dp, bottom = 120.dp)
-                .graphicsLayer { alpha = if (visible) 1f else 0f }
-                .clearAndSetSemantics {},
+        Modifier
+            .fillMaxSize()
+            .padding(top = 80.dp, bottom = 120.dp)
+            .graphicsLayer { alpha = if (visible) 1f else 0f }
+            .clearAndSetSemantics {},
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val activeCount = if (fraction <= 0f) 0 else kotlin.math.max(1, (fraction.coerceIn(0f, 1f) * TICK_COUNT).roundToInt()).coerceIn(1, TICK_COUNT)
@@ -170,6 +167,7 @@ private fun TickRails(fraction: Float, visible: Boolean) {
         }
     }
 }
+
 @Composable
 private fun SpeedCentrepiece(speed: Int, mode: String) {
     val accent = modeAccentColor(mode)

@@ -148,7 +148,7 @@ prototype specifies white alpha. Avoid dynamic colour extraction.
 
 | Role | Family | Weight | Notes |
 | --- | --- | --- | --- |
-| Tab titles | Barlow Condensed | 700 | 32sp, tight tracking, uppercase |
+| App bar titles | Barlow Condensed | 600 | 18sp, uppercase, 48dp frosted-glass overlay top app bar |
 | Speed numeral | Barlow Condensed | 800 | 148-210sp, line height ~0.82, tabular numerals |
 | Hero statistics | Barlow Condensed | 700 | 36sp |
 | Speed unit / section labels | Inter | 600 | Uppercase, wide tracking, 9-11sp |
@@ -184,8 +184,11 @@ draws behind system-bar areas but interactive content respects status-bar,
 cutout and navigation-bar insets. Set light system-bar icons to match the dark
 background.
 
-There is no top app bar. Each tab owns its header, apart from Dash, which is
-chrome-free except for its centrepiece and bottom telemetry.
+History and Settings use a compact 48dp frosted-glass Material 3 top app bar
+(backdrop blur, noise and dark tint) that overlays scrolling content, with an
+18sp Barlow Condensed title and their actions on the right. Dash is chrome-free
+except for its centrepiece and bottom telemetry, and hides the system status bar
+for an immersive full-screen view.
 
 Floating nav:
 
@@ -322,7 +325,7 @@ selection.
 
 Header:
 
-- Left: uppercase `HISTORY` in Barlow Condensed 32sp.
+- Left: uppercase `HISTORY` in Barlow Condensed 18sp inside the 48dp frosted-glass overlay top app bar.
 - Right: existing overflow menu and, when `state.demoActive`, a "Demo running"
   status pill. The pill can take the user to Settings as a shortcut, but must
   not itself start/stop demo.
@@ -368,7 +371,7 @@ Content:
 
 Header:
 
-- Uppercase `SETTINGS` in Barlow Condensed 32sp.
+- Uppercase `SETTINGS` in Barlow Condensed 18sp inside the 48dp frosted-glass overlay top app bar.
 - Right: a status pill derived from `state.demoActive` (`Demo running` with green
   dot, or `Demo off` muted). It is not a toggle; the Demo section owns the
   confirmation flow.
@@ -577,7 +580,7 @@ is updated in the same change.
 | --- | --- | --- | --- |
 | R0-1 | Define fixed dark colour scheme, design tokens, shapes and Expressive motion; remove dynamic/light theme behaviour | - | Done |
 | R0-2 | Bundle Barlow Condensed and Inter fonts with licence notices; map M3 typography | R0-1 | Done |
-| R0-3 | Edge-to-edge shell with system-bar/inset handling and no top app bar | R0-1 | Done |
+| R0-3 | Edge-to-edge shell with system-bar/inset handling and compact transparent small top app bars for History/Settings | R0-1 | Done |
 | R0-4 | Shared UI primitives: section card, pill surfaces, metric tiles, battery glyph, status pill | R0-1, R0-2 | Done |
 | R0-5 | Restyle text-only message overlay as top pill with animation and semantics | R0-3 | Done |
 
@@ -703,3 +706,4 @@ Tasks: 37 done of 38 total (1 partial: release build not re-run).
 | 2026-12-25 | Floating pill nav supersedes standard bar and the earlier no-floating-nav decision. |
 | 2026-12-25 | Keep logic/state/action contracts unchanged; omit prototype-only throttle, SIM, mode and ignition controls. |
 | 2026-12-25 | Relocate connection, cluster, ride details and rider controls into the Ride details sheet. |
+| 2026-12-31 | Use compact 48dp frosted-glass overlay top app bars on History and Settings, and hide the system status bar on the Dash tab. |

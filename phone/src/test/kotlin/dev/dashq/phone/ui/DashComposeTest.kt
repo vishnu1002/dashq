@@ -1,5 +1,6 @@
 package dev.dashq.phone.ui
 
+import dev.dashq.phone.IqubeFrame
 import dev.dashq.phone.data.RideRecord
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -14,6 +15,32 @@ class DashComposeTest {
     @After
     fun tearDown() {
         DashCompose.resetForTest()
+    }
+
+    @Test
+    fun speedFrameUpdatesOnlyTheActiveTrip() {
+        DashCompose.setTripMeters(1.0, 2.0)
+        val frame = ByteArray(20)
+        frame[0] = 0x5A
+        frame[1] = IqubeFrame.DATA_SPEED.toByte()
+        frame[14] = 0x00
+        frame[15] = 0x00
+        frame[16] = 0x7B // 123 -> 12.3 km
+        frame[18] = 1 // Trip A
+        frame[19] = 0xFF.toByte()
+
+        DashCompose.applyFrame(IqubeFrame.parse(frame)!!, null, Double.NaN, Double.NaN)
+
+        assertEquals(12.3, DashCompose.state.tripA, 0.001)
+        assertEquals(2.0, DashCompose.state.tripB, 0.001)
+    }
+
+    @Test
+    fun savedTripMetersRestoreIntoState() {
+        DashCompose.setTripMeters(10.5, 22.7)
+
+        assertEquals(10.5, DashCompose.state.tripA, 0.001)
+        assertEquals(22.7, DashCompose.state.tripB, 0.001)
     }
 
     @Test
